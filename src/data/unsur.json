@@ -1,0 +1,710 @@
+[
+    {
+        "z":  1,
+        "sym":  "H",
+        "nama":  "Hidrogen",
+        "massa":  1.008
+    },
+    {
+        "z":  2,
+        "sym":  "He",
+        "nama":  "Helium",
+        "massa":  4.0026
+    },
+    {
+        "z":  3,
+        "sym":  "Li",
+        "nama":  "Litium",
+        "massa":  6.94
+    },
+    {
+        "z":  4,
+        "sym":  "Be",
+        "nama":  "Berilium",
+        "massa":  9.0122
+    },
+    {
+        "z":  5,
+        "sym":  "B",
+        "nama":  "Boron",
+        "massa":  10.81
+    },
+    {
+        "z":  6,
+        "sym":  "C",
+        "nama":  "Karbon",
+        "massa":  12.011
+    },
+    {
+        "z":  7,
+        "sym":  "N",
+        "nama":  "Nitrogen",
+        "massa":  14.007
+    },
+    {
+        "z":  8,
+        "sym":  "O",
+        "nama":  "Oksigen",
+        "massa":  15.999
+    },
+    {
+        "z":  9,
+        "sym":  "F",
+        "nama":  "Fluorin",
+        "massa":  18.998
+    },
+    {
+        "z":  10,
+        "sym":  "Ne",
+        "nama":  "Neon",
+        "massa":  20.18
+    },
+    {
+        "z":  11,
+        "sym":  "Na",
+        "nama":  "Natrium",
+        "massa":  22.99
+    },
+    {
+        "z":  12,
+        "sym":  "Mg",
+        "nama":  "Magnesium",
+        "massa":  24.305
+    },
+    {
+        "z":  13,
+        "sym":  "Al",
+        "nama":  "Aluminium",
+        "massa":  26.982
+    },
+    {
+        "z":  14,
+        "sym":  "Si",
+        "nama":  "Silikon",
+        "massa":  28.085
+    },
+    {
+        "z":  15,
+        "sym":  "P",
+        "nama":  "Fosfor",
+        "massa":  30.974
+    },
+    {
+        "z":  16,
+        "sym":  "S",
+        "nama":  "Belerang",
+        "massa":  32.06
+    },
+    {
+        "z":  17,
+        "sym":  "Cl",
+        "nama":  "Klorin",
+        "massa":  35.45
+    },
+    {
+        "z":  18,
+        "sym":  "Ar",
+        "nama":  "Argon",
+        "massa":  39.948
+    },
+    {
+        "z":  19,
+        "sym":  "K",
+        "nama":  "Kalium",
+        "massa":  39.098
+    },
+    {
+        "z":  20,
+        "sym":  "Ca",
+        "nama":  "Kalsium",
+        "massa":  40.078
+    },
+    {
+        "z":  21,
+        "sym":  "Sc",
+        "nama":  "Skandium",
+        "massa":  44.956
+    },
+    {
+        "z":  22,
+        "sym":  "Ti",
+        "nama":  "Titanium",
+        "massa":  47.867
+    },
+    {
+        "z":  23,
+        "sym":  "V",
+        "nama":  "Vanadium",
+        "massa":  50.942
+    },
+    {
+        "z":  24,
+        "sym":  "Cr",
+        "nama":  "Kromium",
+        "massa":  51.996
+    },
+    {
+        "z":  25,
+        "sym":  "Mn",
+        "nama":  "Mangan",
+        "massa":  54.938
+    },
+    {
+        "z":  26,
+        "sym":  "Fe",
+        "nama":  "Besi",
+        "massa":  55.845
+    },
+    {
+        "z":  27,
+        "sym":  "Co",
+        "nama":  "Kobalt",
+        "massa":  58.933
+    },
+    {
+        "z":  28,
+        "sym":  "Ni",
+        "nama":  "Nikel",
+        "massa":  58.693
+    },
+    {
+        "z":  29,
+        "sym":  "Cu",
+        "nama":  "Tembaga",
+        "massa":  63.546
+    },
+    {
+        "z":  30,
+        "sym":  "Zn",
+        "nama":  "Seng",
+        "massa":  65.38
+    },
+    {
+        "z":  31,
+        "sym":  "Ga",
+        "nama":  "Galium",
+        "massa":  69.723
+    },
+    {
+        "z":  32,
+        "sym":  "Ge",
+        "nama":  "Germanium",
+        "massa":  72.63
+    },
+    {
+        "z":  33,
+        "sym":  "As",
+        "nama":  "Arsen",
+        "massa":  74.922
+    },
+    {
+        "z":  34,
+        "sym":  "Se",
+        "nama":  "Selenium",
+        "massa":  78.971
+    },
+    {
+        "z":  35,
+        "sym":  "Br",
+        "nama":  "Bromin",
+        "massa":  79.904
+    },
+    {
+        "z":  36,
+        "sym":  "Kr",
+        "nama":  "Kripton",
+        "massa":  83.798
+    },
+    {
+        "z":  37,
+        "sym":  "Rb",
+        "nama":  "Rubidium",
+        "massa":  85.468
+    },
+    {
+        "z":  38,
+        "sym":  "Sr",
+        "nama":  "Stronsium",
+        "massa":  87.62
+    },
+    {
+        "z":  39,
+        "sym":  "Y",
+        "nama":  "Itrium",
+        "massa":  88.906
+    },
+    {
+        "z":  40,
+        "sym":  "Zr",
+        "nama":  "Zirkonium",
+        "massa":  91.224
+    },
+    {
+        "z":  41,
+        "sym":  "Nb",
+        "nama":  "Niobium",
+        "massa":  92.906
+    },
+    {
+        "z":  42,
+        "sym":  "Mo",
+        "nama":  "Molibdenum",
+        "massa":  95.95
+    },
+    {
+        "z":  43,
+        "sym":  "Tc",
+        "nama":  "Teknesium",
+        "massa":  98
+    },
+    {
+        "z":  44,
+        "sym":  "Ru",
+        "nama":  "Rutenium",
+        "massa":  101.07
+    },
+    {
+        "z":  45,
+        "sym":  "Rh",
+        "nama":  "Rodium",
+        "massa":  102.91
+    },
+    {
+        "z":  46,
+        "sym":  "Pd",
+        "nama":  "Paladium",
+        "massa":  106.42
+    },
+    {
+        "z":  47,
+        "sym":  "Ag",
+        "nama":  "Perak",
+        "massa":  107.87
+    },
+    {
+        "z":  48,
+        "sym":  "Cd",
+        "nama":  "Kadmium",
+        "massa":  112.41
+    },
+    {
+        "z":  49,
+        "sym":  "In",
+        "nama":  "Indium",
+        "massa":  114.82
+    },
+    {
+        "z":  50,
+        "sym":  "Sn",
+        "nama":  "Timah",
+        "massa":  118.71
+    },
+    {
+        "z":  51,
+        "sym":  "Sb",
+        "nama":  "Antimon",
+        "massa":  121.76
+    },
+    {
+        "z":  52,
+        "sym":  "Te",
+        "nama":  "Telurium",
+        "massa":  127.6
+    },
+    {
+        "z":  53,
+        "sym":  "I",
+        "nama":  "Iodin",
+        "massa":  126.9
+    },
+    {
+        "z":  54,
+        "sym":  "Xe",
+        "nama":  "Xenon",
+        "massa":  131.29
+    },
+    {
+        "z":  55,
+        "sym":  "Cs",
+        "nama":  "Sesium",
+        "massa":  132.91
+    },
+    {
+        "z":  56,
+        "sym":  "Ba",
+        "nama":  "Barium",
+        "massa":  137.33
+    },
+    {
+        "z":  57,
+        "sym":  "La",
+        "nama":  "Lantanum",
+        "massa":  138.91
+    },
+    {
+        "z":  58,
+        "sym":  "Ce",
+        "nama":  "Serium",
+        "massa":  140.12
+    },
+    {
+        "z":  59,
+        "sym":  "Pr",
+        "nama":  "Praseodimium",
+        "massa":  140.91
+    },
+    {
+        "z":  60,
+        "sym":  "Nd",
+        "nama":  "Neodimium",
+        "massa":  144.24
+    },
+    {
+        "z":  61,
+        "sym":  "Pm",
+        "nama":  "Prometium",
+        "massa":  145
+    },
+    {
+        "z":  62,
+        "sym":  "Sm",
+        "nama":  "Samarium",
+        "massa":  150.36
+    },
+    {
+        "z":  63,
+        "sym":  "Eu",
+        "nama":  "Europium",
+        "massa":  151.96
+    },
+    {
+        "z":  64,
+        "sym":  "Gd",
+        "nama":  "Gadolinium",
+        "massa":  157.25
+    },
+    {
+        "z":  65,
+        "sym":  "Tb",
+        "nama":  "Terbium",
+        "massa":  158.93
+    },
+    {
+        "z":  66,
+        "sym":  "Dy",
+        "nama":  "Disprosium",
+        "massa":  162.5
+    },
+    {
+        "z":  67,
+        "sym":  "Ho",
+        "nama":  "Holmium",
+        "massa":  164.93
+    },
+    {
+        "z":  68,
+        "sym":  "Er",
+        "nama":  "Erbium",
+        "massa":  167.26
+    },
+    {
+        "z":  69,
+        "sym":  "Tm",
+        "nama":  "Tulium",
+        "massa":  168.93
+    },
+    {
+        "z":  70,
+        "sym":  "Yb",
+        "nama":  "Iterbium",
+        "massa":  173.05
+    },
+    {
+        "z":  71,
+        "sym":  "Lu",
+        "nama":  "Lutetium",
+        "massa":  174.97
+    },
+    {
+        "z":  72,
+        "sym":  "Hf",
+        "nama":  "Hafnium",
+        "massa":  178.49
+    },
+    {
+        "z":  73,
+        "sym":  "Ta",
+        "nama":  "Tantalum",
+        "massa":  180.95
+    },
+    {
+        "z":  74,
+        "sym":  "W",
+        "nama":  "Wolfram",
+        "massa":  183.84
+    },
+    {
+        "z":  75,
+        "sym":  "Re",
+        "nama":  "Renium",
+        "massa":  186.21
+    },
+    {
+        "z":  76,
+        "sym":  "Os",
+        "nama":  "Osmium",
+        "massa":  190.23
+    },
+    {
+        "z":  77,
+        "sym":  "Ir",
+        "nama":  "Iridium",
+        "massa":  192.22
+    },
+    {
+        "z":  78,
+        "sym":  "Pt",
+        "nama":  "Platina",
+        "massa":  195.08
+    },
+    {
+        "z":  79,
+        "sym":  "Au",
+        "nama":  "Emas",
+        "massa":  196.97
+    },
+    {
+        "z":  80,
+        "sym":  "Hg",
+        "nama":  "Raksa",
+        "massa":  200.59
+    },
+    {
+        "z":  81,
+        "sym":  "Tl",
+        "nama":  "Talium",
+        "massa":  204.38
+    },
+    {
+        "z":  82,
+        "sym":  "Pb",
+        "nama":  "Timbal",
+        "massa":  207.2
+    },
+    {
+        "z":  83,
+        "sym":  "Bi",
+        "nama":  "Bismut",
+        "massa":  208.98
+    },
+    {
+        "z":  84,
+        "sym":  "Po",
+        "nama":  "Polonium",
+        "massa":  209
+    },
+    {
+        "z":  85,
+        "sym":  "At",
+        "nama":  "Astatin",
+        "massa":  210
+    },
+    {
+        "z":  86,
+        "sym":  "Rn",
+        "nama":  "Radon",
+        "massa":  222
+    },
+    {
+        "z":  87,
+        "sym":  "Fr",
+        "nama":  "Fransium",
+        "massa":  223
+    },
+    {
+        "z":  88,
+        "sym":  "Ra",
+        "nama":  "Radium",
+        "massa":  226
+    },
+    {
+        "z":  89,
+        "sym":  "Ac",
+        "nama":  "Aktinium",
+        "massa":  227
+    },
+    {
+        "z":  90,
+        "sym":  "Th",
+        "nama":  "Torium",
+        "massa":  232.04
+    },
+    {
+        "z":  91,
+        "sym":  "Pa",
+        "nama":  "Protaktinium",
+        "massa":  231.04
+    },
+    {
+        "z":  92,
+        "sym":  "U",
+        "nama":  "Uranium",
+        "massa":  238.03
+    },
+    {
+        "z":  93,
+        "sym":  "Np",
+        "nama":  "Neptunium",
+        "massa":  237
+    },
+    {
+        "z":  94,
+        "sym":  "Pu",
+        "nama":  "Plutonium",
+        "massa":  244
+    },
+    {
+        "z":  95,
+        "sym":  "Am",
+        "nama":  "Amerisium",
+        "massa":  243
+    },
+    {
+        "z":  96,
+        "sym":  "Cm",
+        "nama":  "Kurium",
+        "massa":  247
+    },
+    {
+        "z":  97,
+        "sym":  "Bk",
+        "nama":  "Berkelium",
+        "massa":  247
+    },
+    {
+        "z":  98,
+        "sym":  "Cf",
+        "nama":  "Kalifornium",
+        "massa":  251
+    },
+    {
+        "z":  99,
+        "sym":  "Es",
+        "nama":  "Einsteinium",
+        "massa":  252
+    },
+    {
+        "z":  100,
+        "sym":  "Fm",
+        "nama":  "Fermium",
+        "massa":  257
+    },
+    {
+        "z":  101,
+        "sym":  "Md",
+        "nama":  "Mendelevium",
+        "massa":  258
+    },
+    {
+        "z":  102,
+        "sym":  "No",
+        "nama":  "Nobelium",
+        "massa":  259
+    },
+    {
+        "z":  103,
+        "sym":  "Lr",
+        "nama":  "Lawrensium",
+        "massa":  266
+    },
+    {
+        "z":  104,
+        "sym":  "Rf",
+        "nama":  "Rutherfordium",
+        "massa":  267
+    },
+    {
+        "z":  105,
+        "sym":  "Db",
+        "nama":  "Dubnium",
+        "massa":  268
+    },
+    {
+        "z":  106,
+        "sym":  "Sg",
+        "nama":  "Seaborgium",
+        "massa":  269
+    },
+    {
+        "z":  107,
+        "sym":  "Bh",
+        "nama":  "Borium",
+        "massa":  270
+    },
+    {
+        "z":  108,
+        "sym":  "Hs",
+        "nama":  "Hasium",
+        "massa":  277
+    },
+    {
+        "z":  109,
+        "sym":  "Mt",
+        "nama":  "Meitnerium",
+        "massa":  278
+    },
+    {
+        "z":  110,
+        "sym":  "Ds",
+        "nama":  "Darmstadtium",
+        "massa":  281
+    },
+    {
+        "z":  111,
+        "sym":  "Rg",
+        "nama":  "Roentgenium",
+        "massa":  282
+    },
+    {
+        "z":  112,
+        "sym":  "Cn",
+        "nama":  "Kopernisium",
+        "massa":  285
+    },
+    {
+        "z":  113,
+        "sym":  "Nh",
+        "nama":  "Nihonium",
+        "massa":  286
+    },
+    {
+        "z":  114,
+        "sym":  "Fl",
+        "nama":  "Flerovium",
+        "massa":  289
+    },
+    {
+        "z":  115,
+        "sym":  "Mc",
+        "nama":  "Moskovium",
+        "massa":  290
+    },
+    {
+        "z":  116,
+        "sym":  "Lv",
+        "nama":  "Livermorium",
+        "massa":  293
+    },
+    {
+        "z":  117,
+        "sym":  "Ts",
+        "nama":  "Tennesin",
+        "massa":  294
+    },
+    {
+        "z":  118,
+        "sym":  "Og",
+        "nama":  "Oganesson",
+        "massa":  294
+    }
+]

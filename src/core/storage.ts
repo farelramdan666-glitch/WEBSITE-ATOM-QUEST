@@ -1,0 +1,171 @@
+import type { AccountDraft, Settings, UserData } from "./types";
+
+// Satu pintu penyimpanan: hanya berkas ini yang menyentuh localStorage untuk data akun & progres.
+const KEY = "atomquest.data.v1";
+const ACCOUNTS_KEY = "atomquest.accounts.v2";
+const SKEY = "atomquest.settings.v1";
+const memory: Record<string, string> = {};
+
+function read(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return memory[key] ?? null;
+  }
+}
+function write(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    memory[key] = value;
+  }
+}
+function remove(key: string) {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    delete memory[key];
+  }
+}
+
+export type LoadResult = { status: "none" | "ok" | "corrupt"; data: UserData | null };
+
+function valid(p: unknown): p is UserData {
+  const d = p as UserData;
+  return (
+    !!d &&
+    d.version === 1 &&
+    typeof d.profile?.name === "string" &&
+    (d.profile.character === "boy" || d.profile.character === "girl") &&
+    typeof d.stats?.xp === "number" &&
+    typeof d.stats?.coins === "number" &&
+    typeof d.progress?.materi === "object" &&
+    typeof d.progress?.lab === "object" &&
+    typeof d.progress?.kuis === "object" &&
+    typeof d.progress?.game === "object" &&
+    typeof d.pet?.type === "string" &&
+    Array.isArray(d.badges)
+  );
+}
+
+export function loadUser(): LoadResult {
+  const raw = read(KEY);
+  if (!raw) return { status: "none", data: null };
+  try {
+    const parsed = JSON.parse(raw);
+    if (!valid(parsed)) return { status: "corrupt", data: null };
+    return { status: "ok", data: parsed };
+  } catch {
+    return { status: "corrupt", data: null };
+  }
+}
+
+export function saveUser(data: UserData) {
+  write(KEY, JSON.stringify(data));
+}
+
+export function clearUser() {
+  remove(KEY);
+}
+
+/* ---------- Penyimpanan Akun v2 (terpisah per UID Google / Demo) ---------- */
+
+export interface AccountsStoreV2 {
+  version: 2;
+  activeUid: string | null;
+  accounts: Record<string, AccountDraft>;
+  legacyHandledUids: string[];
+}
+
+function emptyStore(): AccountsStoreV2 {
+  return { version: 2, activeUid: null, accounts: {}, legacyHandledUids: [] };
+}
+
+export function loadAccountsStore(): AccountsStoreV2 {
+  const raw = read(ACCOUNTS_KEY);
+  if (!raw) return emptyStore();
+  try {
+    const parsed = JSON.parse(raw) as Partial<AccountsStoreV2>;
+    if (parsed.version !== 2 || typeof parsed.accounts !== "object" || !parsed.accounts) {
+      return emptyStore();
+    }
+    return {
+      version: 2,
+      activeUid: typeof parsed.activeUid === "string" ? parsed.activeUid : null,
+      accounts: parsed.accounts,
+      legacyHandledUids: Array.isArray(parsed.legacyHandledUids) ? parsed.legacyHandledUids : [],
+    };
+  } catch {
+    return emptyStore();
+  }
+}
+
+export function saveAccountsStore(store: AccountsStoreV2) {
+  write(ACCOUNTS_KEY, JSON.stringify(store));
+}
+
+export function getActiveAccount(): AccountDraft | null {
+  const s = loadAccountsStore();
+  if (!s.activeUid) return null;
+  return s.accounts[s.activeUid] ?? null;
+}
+
+export function getAccountByUid(uid: string): AccountDraft | null {
+  return loadAccountsStore().accounts[uid] ?? null;
+}
+
+export function setActiveAccountUid(uid: string | null) {
+  const s = loadAccountsStore();
+  s.activeUid = uid;
+  saveAccountsStore(s);
+}
+
+export function upsertAccount(draft: AccountDraft, makeActive = true): AccountsStoreV2 {
+  const s = loadAccountsStore();
+  s.accounts[draft.auth.uid] = draft;
+  if (makeActive) s.activeUid = draft.auth.uid;
+  if (draft.userData) saveUser(draft.userData);
+  saveAccountsStore(s);
+  return s;
+}
+
+export function getUnlinkedLegacyUser(currentUid: string): UserData | null {
+  const s = loadAccountsStore();
+  if (s.legacyHandledUids.includes(currentUid)) return null;
+  const legacy = loadUser();
+  if (legacy.status !== "ok" || !legacy.data) return null;
+  // Jangan tawarkan tautan jika snapshot v1 tersebut memang milik UID lain yang sudah ada di accounts v2
+  if (legacy.data.profile.uid && legacy.data.profile.uid !== currentUid && s.accounts[legacy.data.profile.uid]) {
+    return null;
+  }
+  if (legacy.data.profile.uid === currentUid) return null;
+  const hasProgress =
+    legacy.data.stats.xp > 0 ||
+    Object.values(legacy.data.progress.materi).some((v) => v === "selesai") ||
+    legacy.data.badges.length > 0;
+  return hasProgress ? legacy.data : null;
+}
+
+export function markLegacyHandled(uid: string) {
+  const s = loadAccountsStore();
+  if (!s.legacyHandledUids.includes(uid)) {
+    s.legacyHandledUids.push(uid);
+    saveAccountsStore(s);
+  }
+}
+
+export const defaultSettings: Settings = { music: true, sfx: true, fontScale: 1, theme: "auto", tim: "", dosen: "" };
+
+export function loadSettings(): Settings {
+  const raw = read(SKEY);
+  if (!raw) return defaultSettings;
+  try {
+    return { ...defaultSettings, ...JSON.parse(raw) };
+  } catch {
+    return defaultSettings;
+  }
+}
+
+export function saveSettings(s: Settings) {
+  write(SKEY, JSON.stringify(s));
+}

@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Atom Quest: Petualangan Struktur Atom</title>
+<meta name="description" content="Media pembelajaran interaktif Struktur Atom untuk Kimia kelas X.">
+<meta name="theme-color" content="#0a6af0">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body data-mode="brand" data-route="start">
+<a class="skip" href="#view">Lompat ke konten</a>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H19v15H5.5A1.5 1.5 0 0 0 4 19.5v-15zM4 19.5A1.5 1.5 0 0 0 5.5 21H19v-3"/></symbol>
+  <symbol id="i-flask" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5.5 10a1.5 1.5 0 0 0 1.3 2.2h12.4a1.5 1.5 0 0 0 1.3-2.2L14 9V3M7.5 15h9"/></symbol>
+  <symbol id="i-game" viewBox="0 0 24 24"><path d="M6 8h12a4 4 0 0 1 4 4v1.5a3.5 3.5 0 0 1-6 2.5l-1-1h-6l-1 1a3.5 3.5 0 0 1-6-2.5V12a4 4 0 0 1 4-4zM8 10.5v3M6.5 12h3M16 11h.01M18 13h.01"/></symbol>
+  <symbol id="i-quiz" viewBox="0 0 24 24"><path d="M9 11l2 2 4-4M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/></symbol>
+  <symbol id="i-paw" viewBox="0 0 24 24"><path d="M12 13c-2.5 0-5 2.2-5 4.3C7 19 8.4 20 10 20c.9 0 1.3-.4 2-.4s1.1.4 2 .4c1.6 0 3-1 3-2.7 0-2.1-2.5-4.3-5-4.3z"/><circle cx="5.5" cy="10" r="1.7"/><circle cx="9.5" cy="6.5" r="1.7"/><circle cx="14.5" cy="6.5" r="1.7"/><circle cx="18.5" cy="10" r="1.7"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></symbol>
+  <symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.5 9.5h4a1.5 1.5 0 0 1 0 3h-3a1.5 1.5 0 0 0 0 3h4"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+</svg>
+
+<header class="nav shell">
+  <div class="nav-in">
+    <a class="brand" href="#/beranda"><img src="img/atom/atom-logo.webp" alt=""><span>Atom Quest</span></a>
+    <nav class="links" aria-label="Menu utama">
+      <a href="#/beranda">Beranda</a><a href="#/materi">Materi</a><a href="#/lab">Laboratorium</a><a href="#/game">Game</a><a href="#/kuis">Kuis</a><a href="#/pet">Pet</a>
+    </nav>
+    <div class="hud">
+      <span class="chip gam-only"><span data-hud="lv">Lv 1</span><span class="xp"><i data-hud="xpbar"></i></span></span>
+      <span class="chip gam-only"><svg class="i"><use href="#i-coin"/></svg><span data-hud="coins">0</span></span>
+      <button class="avatar" id="avBtn" aria-haspopup="menu" aria-expanded="false" aria-label="Menu profil"><img data-hud="avatar" src="img/characters/boy.webp" alt=""></button>
+      <div class="menu" id="avMenu" role="menu" hidden>
+        <a role="menuitem" href="#/profil">Profil</a>
+        <button role="menuitem" data-act="petunjuk">Petunjuk</button>
+        <button role="menuitem" data-act="tujuan">Tujuan Pembelajaran</button>
+        <button role="menuitem" data-act="keluar">Keluar</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main id="view" class="view"></main>
+
+<div class="pet-dock shell gam-only" id="petDock">
+  <div class="pet-panel" id="petPanel" hidden>
+    <h3><span id="petTitle">Pet</span> <small id="petKind"></small></h3>
+    <p class="sub" id="petMood"></p>
+    <small>Senang</small><div class="bar"><i id="barHappy"></i></div>
+    <small>Kenyang</small><div class="bar g"><i id="barFood"></i></div>
+    <div class="row"><button class="mini" id="feedBtn">Beri makan</button><button class="mini" id="playBtn">Main</button></div>
+    <button class="linkbtn" id="petRename">Ganti nama</button>
+  </div>
+  <button class="pet-btn" id="petBtn" aria-label="Buka pet pendamping" aria-expanded="false"><img id="dockPet" class="pet-live" src="img/mascot/pet-fox.webp" alt=""></button>
+</div>
+
+<nav class="tabs shell" aria-label="Menu bawah">
+  <a class="tab" href="#/beranda"><svg class="i"><use href="#i-home"/></svg>Beranda</a>
+  <a class="tab" href="#/materi"><svg class="i"><use href="#i-book"/></svg>Materi</a>
+  <a class="tab" href="#/lab"><svg class="i"><use href="#i-flask"/></svg>Lab</a>
+  <a class="tab" href="#/kuis"><svg class="i"><use href="#i-quiz"/></svg>Kuis</a>
+  <a class="tab" href="#/pet"><svg class="i"><use href="#i-paw"/></svg>Pet</a>
+</nav>
+
+<div id="toasts" aria-live="polite"></div>
+
+<script src="js/data.js"></script>
+<script src="js/core.js"></script>
+<script src="js/pet.js"></script>
+<script src="js/views.js"></script>
+<script src="js/guru.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

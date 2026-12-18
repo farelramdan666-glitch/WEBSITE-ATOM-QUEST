@@ -1,0 +1,96 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Email Google terverifikasi wajib ada pada token untuk memeriksa daftar putih guru
+    function hasVerifiedEmail() {
+      return isSignedIn()
+        && request.auth.token.email != null
+        && request.auth.token.email_verified == true;
+    }
+
+    // Guru terdaftar: dokumen di koleksi guruTerdaftar/{emailLower} yang tidak dinonaktifkan (aktif != false)
+    function isGuruTerdaftar() {
+      return hasVerifiedEmail()
+        && exists(/databases/$(database)/documents/guruTerdaftar/$(request.auth.token.email.lower()))
+        && get(/databases/$(database)/documents/guruTerdaftar/$(request.auth.token.email.lower())).data.get('aktif', true) == true;
+    }
+
+    function kelasDoc(kodeKelas) {
+      return get(/databases/$(database)/documents/kelas/$(kodeKelas));
+    }
+
+    function isOwnerOfKelas(kodeKelas) {
+      return isGuruTerdaftar()
+        && exists(/databases/$(database)/documents/kelas/$(kodeKelas))
+        && kelasDoc(kodeKelas).data.guruId == request.auth.uid;
+    }
+
+    // Daftar putih guru: hanya dapat dikelola lewat Firebase Console (tidak bisa ditulis dari klien).
+    // Pengguna yang login hanya boleh mengecek dokumen email miliknya sendiri (bukan daftar guru lain).
+    match /guruTerdaftar/{email} {
+      allow get: if hasVerifiedEmail() && request.auth.token.email.lower() == email;
+      allow list, write: if false;
+    }
+
+    // Pemetaan akun siswa -> kelas terakhir agar progres ikut ke mana pun siswa login
+    match /users/{uid} {
+      allow read, write: if isSignedIn() && request.auth.uid == uid;
+    }
+
+    // Kelas:
+    // - Siswa terautentikasi hanya bisa mengecek kode kelas tertentu via get (tidak bisa list semua kelas)
+    // - Guru terdaftar hanya bisa membaca (list/get), membuat, mengubah, dan menghapus kelas miliknya sendiri
+    match /kelas/{kodeKelas} {
+      allow get: if isSignedIn() && (!isGuruTerdaftar() || resource.data.guruId == request.auth.uid);
+      allow list: if isGuruTerdaftar() && resource.data.guruId == request.auth.uid;
+      allow create: if isGuruTerdaftar() && request.resource.data.guruId == request.auth.uid;
+      allow update, delete: if isGuruTerdaftar() && resource.data.guruId == request.auth.uid;
+
+      // Kunci unik nomor absen per kelas (berisi hanya { uid } agar data siswa tetap privat)
+      match /absenTerpakai/{absen} {
+        allow get: if isSignedIn();
+        allow list: if isOwnerOfKelas(kodeKelas);
+        allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+        allow update: if isSignedIn()
+          && resource.data.uid == request.auth.uid
+          && request.resource.data.uid == request.auth.uid;
+        allow delete: if (isSignedIn() && resource.data.uid == request.auth.uid)
+          || isOwnerOfKelas(kodeKelas);
+      }
+
+      // Data minimal siswa: siswa hanya baca/tulis datanya sendiri; guru pemilik kelas boleh membaca/remedial/hapus
+      match /siswa/{uid} {
+        allow read: if (isSignedIn() && request.auth.uid == uid) || isOwnerOfKelas(kodeKelas);
+        allow create: if isSignedIn()
+          && request.auth.uid == uid
+          && exists(/databases/$(database)/documents/kelas/$(kodeKelas))
+          && kelasDoc(kodeKelas).data.get('arsip', false) == false;
+        allow update: if (isSignedIn() && request.auth.uid == uid) || isOwnerOfKelas(kodeKelas);
+        allow delete: if isOwnerOfKelas(kodeKelas);
+
+        // Riwayat percobaan kuis: siswa membaca & menambah miliknya; tidak boleh mengubah atau menghapus
+        match /percobaan/{id} {
+          allow read: if (isSignedIn() && request.auth.uid == uid) || isOwnerOfKelas(kodeKelas);
+          allow create: if isSignedIn() && request.auth.uid == uid;
+          allow update, delete: if false;
+        }
+      }
+
+      // Catatan umpan balik guru
+      match /catatan/{uid} {
+        allow read: if (isSignedIn() && request.auth.uid == uid) || isOwnerOfKelas(kodeKelas);
+        allow write: if isOwnerOfKelas(kodeKelas);
+      }
+    }
+
+    // Bank soal: semua pengguna login dapat membaca; hanya guru terdaftar yang dapat menulis
+    match /soal/{id} {
+      allow read: if isSignedIn();
+      allow write: if isGuruTerdaftar();
+    }
+  }
+}
