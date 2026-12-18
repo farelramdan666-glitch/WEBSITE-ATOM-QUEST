@@ -1,86 +1,100 @@
-import { useState } from "react";
-import { Gamepad2, HandHeart, Heart, Pencil, Sparkles, Utensils } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Backpack, Check, Gamepad2, Heart, Lock, Pencil, Sparkles, Utensils, X } from "lucide-react";
 import { AppShell, Button, Modal, ProgressBar, SectionCard } from "../components/ui";
 import { SlidingTabs } from "../components/SlidingTabs";
-import { Pet } from "../components/art/Pets";
+import { PetSprite, type PetPose } from "../components/PetSprite";
 import { useApp, useUser } from "../core/store";
 import { STAGE_NAME, petMood, petStage } from "../core/gamification";
 import { usePetActions } from "../core/petActions";
-import { PET_ITEMS, getItem, type PetItem } from "../data/petItems";
+import { usePetInteract, type PetInteractResult } from "../core/usePetInteract";
+import { sfx } from "../core/audio";
+import { PET_ITEMS, type PetItem } from "../data/petItems";
 import { cn } from "../utils/cn";
 import { currentPath, go } from "../core/router";
+import "../styles/pet.css";
 
-type Tab = "status" | "shop" | "inv";
+type Tab = "status" | "shop";
 
 interface PetBurst {
   id: number;
   emoji: string;
-  delta: string;
+  delta?: string;
   speech: string;
 }
+
+const TAHAP_SYARAT = ["Telur", "Bayi · Materi 1", "Remaja · Hint", "Dewasa · +10%"];
+
+const ACCESSORY_SLOTS = [
+  { id: "topi", emoji: "🎓", label: "Topi & Penutup Kepala" },
+  { id: "kacamata", emoji: "🕶️", label: "Kacamata Sains" },
+  { id: "jaket", emoji: "🥼", label: "Baju & Jas Lab" },
+  { id: "mahkota", emoji: "👑", label: "Mahkota & Hiasan" },
+  { id: "pita", emoji: "🎀", label: "Aksesori Leher / Syal" },
+];
 
 export function PetPage() {
   const d = useUser();
   const { notify, gamifikasiOn } = useApp();
-  const { feed, play: doPlay, petTap, buy, equip, renamePet } = usePetActions();
+  const { feed, play: doPlay, buy, renamePet } = usePetActions();
   const [tab, setTab] = useState<Tab>(currentPath() === "/pet/shop" ? "shop" : "status");
-  const [react, setReact] = useState<"happy" | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [pose, setPose] = useState<PetPose | null>(null);
+  const [hop, setHop] = useState(false);
   const [burst, setBurst] = useState<PetBurst | null>(null);
   const [rename, setRename] = useState(false);
   const [newName, setNewName] = useState(d.pet.name);
   const stage = petStage(d);
-  const mood = react ?? petMood(d);
+  const mood = petMood(d);
+  const tired = stage > 0 && (d.pet.hunger < 30 || d.pet.happy < 30);
 
-  const triggerFeedback = (emoji: string, delta: string, speech: string) => {
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setDrawerOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [drawerOpen]);
+
+  const triggerFeedback = useCallback((emoji: string, delta: string | undefined, speech: string, p: PetPose = "celebrate") => {
     const id = Date.now();
-    setReact("happy");
+    setPose(p);
+    setHop(true);
     setBurst({ id, emoji, delta, speech });
-    window.setTimeout(() => setReact(null), 1600);
-    window.setTimeout(() => {
-      setBurst((cur) => (cur?.id === id ? null : cur));
-    }, 2400);
-  };
+    window.setTimeout(() => setHop(false), 520);
+    window.setTimeout(() => setPose((cur) => (cur === p ? null : cur)), 2000);
+    window.setTimeout(() => setBurst((cur) => (cur?.id === id ? null : cur)), 2800);
+  }, []);
+
+  const onInteract = useCallback(
+    (r: PetInteractResult) => {
+      triggerFeedback(r.emoji, r.delta, r.speech, r.pose);
+    },
+    [triggerFeedback]
+  );
+
+  const { startPress, cancelLongPress, handleTap } = usePetInteract(onInteract);
 
   const handleFeed = (it: PetItem) => {
     if (feed(it)) {
       const parts: string[] = [];
       if (it.hunger) parts.push(`+${it.hunger} Kenyang`);
       if (it.happy) parts.push(`+${it.happy} Senang`);
-      triggerFeedback(it.emoji, parts.join(" · ") || "Nyam!", `${d.pet.name} lahap makan ${it.nama}!`);
+      triggerFeedback(it.emoji, parts.join(" · ") || "Nyam!", "Nyam, enak sekali!", "love");
     }
   };
 
   const handlePlay = () => {
-    if (doPlay()) {
-      triggerFeedback("🎉", "+12 Senang", `${d.pet.name} melompat gembira diajak main!`);
-    }
-  };
-
-  const handlePetTap = () => {
-    const res = petTap();
-    triggerFeedback(
-      stage === 0 ? "✨" : "❤️",
-      res.deltaHappy > 0 ? `+${res.deltaHappy} Senang` : "Ceria!",
-      res.message
-    );
-  };
-
-  const handleEquip = (it: PetItem) => {
-    const wasOn = d.pet.equipped.includes(it.id);
-    equip(it);
-    triggerFeedback(
-      it.emoji,
-      wasOn ? "Dilepas" : "Terpasang!",
-      wasOn ? `${it.nama} dilepas.` : `${d.pet.name} makin keren pakai ${it.nama}!`
-    );
+    sfx("ui_click");
+    if (doPlay()) triggerFeedback("🎉", "+12 Senang", "Seru sekali!", "celebrate");
   };
 
   if (!gamifikasiOn) {
     return (
       <AppShell title="Pet">
-        <SectionCard title="Fitur Gamifikasi Dinonaktifkan">
-          <p className="mb-4 text-base">Gurumu sedang menonaktifkan fitur gamifikasi untuk kelas ini, jadi halaman Pet &amp; Pet Shop disembunyikan sementara.</p>
-          <Button onClick={() => go("/home")}>Kembali ke Beranda</Button>
+        <SectionCard title="Pet dinonaktifkan">
+          <p className="mb-4 text-base">Gurumu menonaktifkan fitur ini untuk kelasmu.</p>
+          <Button onClick={() => go("/home")}>Ke Beranda</Button>
         </SectionCard>
       </AppShell>
     );
@@ -89,225 +103,316 @@ export function PetPage() {
   const foods = PET_ITEMS.filter((i) => i.tipe === "makanan");
   const accs = PET_ITEMS.filter((i) => i.tipe === "aksesori");
 
+  const defaultLine =
+    stage === 0 ? "Selesaikan Materi 1." : d.pet.hunger < 30 ? "Perutku keroncongan… kasih makan, yuk!" : mood === "happy" ? "Senang bersamamu!" : "Ayo belajar bareng!";
+  const line = burst?.speech ?? defaultLine;
+
   return (
-    <AppShell title="Pet">
-      <div className="mb-5">
+    <AppShell title="Pet" wide>
+      {/* Bar tab 2 saja: Status & Pet Shop */}
+      <div className="mb-4">
         <SlidingTabs<Tab>
           ariaLabel="Menu pet"
           fullWidth
           items={[
             { id: "status", label: "Status" },
             { id: "shop", label: "Pet Shop" },
-            { id: "inv", label: "Inventori" },
           ]}
           activeId={tab}
-          onSelect={setTab}
+          onSelect={(next) => {
+            setDrawerOpen(false);
+            setTab(next);
+          }}
         />
       </div>
 
-      <div className="grid items-start gap-5 md:grid-cols-[minmax(0,340px)_1fr]">
-        <SectionCard className="text-center">
-          {/* Panggung Pet Interaktif */}
-          <div className="relative pt-8">
-            {burst && (
-              <div
-                key={burst.id}
-                className="animate-pop absolute inset-x-2 top-0 z-20 mx-auto w-fit max-w-[260px] rounded-2xl border-[1.5px] border-[var(--min-border-strong)] bg-[var(--bubble-fill)] px-3 py-1.5 font-display text-xs font-bold text-[var(--min-text)] shadow-sm"
-              >
-                {burst.speech}
-              </div>
-            )}
+      {tab === "status" && (
+        <div className="pet-stage-room" data-drawer-open={drawerOpen ? "true" : "false"}>
+          {/* Layer belakang: BG ruang kapsul biru */}
+          <img
+            src="/aset-asli/bg-pet-room.jpg"
+            alt=""
+            aria-hidden
+            className="pet-stage-bg"
+          />
+          <div className="pet-stage-overlay" aria-hidden />
 
-            <button
-              type="button"
-              onClick={handlePetTap}
-              aria-label={stage === 0 ? `Ketuk untuk menghangatkan telur ${d.pet.name}` : `Elus ${d.pet.name}`}
-              className="group relative mx-auto block cursor-pointer border-0 bg-transparent p-0 focus-visible:outline-royal"
-            >
-              <Pet
-                type={d.pet.type}
-                stage={stage}
-                mood={mood}
-                equipped={d.pet.equipped}
-                className={cn("mx-auto h-52 transition-transform group-hover:scale-105 group-active:scale-95", react ? "animate-hop" : "")}
-                label={d.pet.name}
-              />
-              {burst && (
-                <div key={`fx-${burst.id}`} className="pointer-events-none absolute inset-x-0 top-2 flex flex-col items-center gap-1" aria-hidden>
-                  <span className="text-3xl" style={{ animation: "floatUp 1.3s ease-out both" }}>{burst.emoji}</span>
-                  <span
-                    className="rounded-full bg-[var(--min-gold)] px-2.5 py-0.5 font-display text-xs font-extrabold text-[#09206d] shadow-xs"
-                    style={{ animation: "floatUp 1.4s ease-out 0.08s both" }}
+          <div className="pet-stage-content grid items-center gap-5 p-4 sm:p-6 lg:min-h-[540px] lg:grid-cols-[minmax(0,250px)_minmax(0,1fr)_minmax(0,260px)] lg:gap-6">
+            {/* KIRI: Aksi cepat + Inventori + 3 Makanan */}
+            <section aria-label="Aksi pet" className="pet-glass-panel order-3 space-y-3.5 p-4 lg:order-1">
+              <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-1">
+                {stage === 0 && (
+                  <button
+                    type="button"
+                    className="pet-btn pet-btn-primary"
+                    onClick={() => {
+                      sfx("ui_click");
+                      handleTap();
+                    }}
                   >
-                    {burst.delta}
-                  </span>
-                </div>
-              )}
-            </button>
-            <p className="mt-1 text-xs font-semibold text-[var(--min-muted)]">
-              {stage === 0 ? "Ketuk telur untuk menghangatkan" : "Ketuk pet untuk mengelus langsung"}
-            </p>
-          </div>
-
-          <div className="mt-2 flex items-center justify-center gap-2">
-            <h2 className="font-display text-2xl font-bold">{d.pet.name}</h2>
-            <button
-              type="button"
-              aria-label="Ganti nama pet"
-              className="flex size-10 cursor-pointer items-center justify-center rounded-full border border-[var(--min-border)] bg-[var(--min-surface-alt)] hover:bg-[var(--min-surface-tint)]"
-              onClick={() => {
-                setNewName(d.pet.name);
-                setRename(true);
-              }}
-            >
-              <Pencil className="size-4" />
-            </button>
-          </div>
-
-          <p className="chip mt-1 bg-ice">Tahap: {STAGE_NAME[stage]}</p>
-          {stage === 0 && <p className="mt-2 text-xs font-semibold text-[var(--min-muted)]">Selesaikan Materi 1 untuk menetaskan telurmu. Aksesori terlihat setelah menetas.</p>}
-
-          <div className="mt-4 space-y-2.5 text-left text-sm font-bold">
-            <div>
-              <div className="mb-1 flex items-center justify-between">
-                <span className="inline-flex items-center gap-1.5"><Utensils className="size-4 text-fox" /> Kenyang</span>
-                <span>{Math.round(d.pet.hunger)}%</span>
+                    <Sparkles className="size-4" aria-hidden /> Hangatkan
+                  </button>
+                )}
+                <button type="button" className="pet-btn pet-btn-gold" onClick={handlePlay}>
+                  <Gamepad2 className="size-4" aria-hidden /> Bermain
+                </button>
+                <button
+                  type="button"
+                  className={cn("pet-btn", stage > 0 ? "col-span-1" : "col-span-2 lg:col-span-1")}
+                  onClick={() => {
+                    sfx("ui_click");
+                    setDrawerOpen(true);
+                  }}
+                >
+                  <Backpack className="size-4 text-[var(--min-link)]" aria-hidden /> Inventori
+                </button>
               </div>
-              <ProgressBar pct={d.pet.hunger} label="Kenyang" />
-            </div>
-            <div>
-              <div className="mb-1 flex items-center justify-between">
-                <span className="inline-flex items-center gap-1.5"><Heart className="size-4 text-[var(--danger)]" /> Senang</span>
-                <span>{Math.round(d.pet.happy)}%</span>
-              </div>
-              <ProgressBar pct={d.pet.happy} label="Senang" />
-            </div>
-          </div>
-        </SectionCard>
 
-        <div className="space-y-4" role="tabpanel">
-          {tab === "status" && (
-            <>
-              <SectionCard title="Interaksi & Perawatan">
-                <p className="mb-3 text-sm font-semibold text-[var(--min-muted)]">
-                  {petMood(d) === "sad" ? `${d.pet.name} agak kesepian. Yuk elus, beri makan, atau ajak bermain!` : `${d.pet.name} dalam kondisi baik. Rawat rutin agar makin ceria!`}
-                </p>
-                <div className="flex flex-wrap gap-3">
-                  <Button variant="primary" onClick={handlePetTap}>
-                    {stage === 0 ? <Sparkles className="size-4" /> : <HandHeart className="size-4" />}
-                    <span>{stage === 0 ? "Hangatkan Telur" : "Elus Pet"}</span>
-                  </Button>
-                  <Button variant="gold" onClick={handlePlay}>
-                    <Gamepad2 className="size-4" /> Bermain
-                  </Button>
-                </div>
-
-                <h3 className="mb-2 mt-5 font-display text-lg font-bold">Beri makan</h3>
-                <div className="grid gap-2.5 sm:grid-cols-3">
+              <div className="border-t border-[var(--min-border)] pt-3">
+                <p className="mb-2 text-xs font-extrabold uppercase tracking-wide text-[var(--min-muted)]">Makanan</p>
+                <ul className="grid grid-cols-3 gap-2 lg:grid-cols-1" aria-label="Makanan">
                   {foods.map((f) => {
                     const n = d.pet.foods[f.id] ?? 0;
                     return (
-                      <button
-                        key={f.id}
-                        type="button"
-                        onClick={() => handleFeed(f)}
-                        disabled={n <= 0}
-                        className="min-card min-card-interactive flex min-h-[86px] flex-col items-center justify-center gap-0.5 p-3 disabled:opacity-50"
-                        aria-label={`Beri ${f.nama}, tersisa ${n}`}
-                      >
-                        <span className="text-3xl">{f.emoji}</span>
-                        <span className="text-sm font-bold text-[var(--min-text)]">{f.nama}</span>
-                        <span className="chip text-xs">x{n} · +{f.hunger ?? 0}⚡</span>
-                      </button>
+                      <li key={f.id}>
+                        <button
+                          type="button"
+                          onClick={() => handleFeed(f)}
+                          disabled={n <= 0}
+                          aria-label={`Beri ${f.nama}, stok ${n}`}
+                          className="pet-btn w-full flex-col !min-h-[44px] !gap-0 !px-2 !py-2 lg:flex-row lg:!justify-start lg:!gap-2.5 lg:!px-3"
+                        >
+                          <span className="text-2xl leading-none" aria-hidden>
+                            {f.emoji}
+                          </span>
+                          <span className="mt-1 text-center text-[12px] leading-tight lg:mt-0 lg:flex-1 lg:text-left lg:text-sm">{f.nama}</span>
+                          <span className="text-[11px] font-extrabold text-[var(--min-muted)] lg:text-xs">x{n}</span>
+                        </button>
+                      </li>
                     );
                   })}
-                </div>
+                </ul>
                 {foods.every((f) => (d.pet.foods[f.id] ?? 0) <= 0) && (
-                  <p className="mt-3 rounded-2xl bg-ice p-3 text-sm font-semibold">
-                    Belum punya makanan.{" "}
-                    <button type="button" className="cursor-pointer font-bold underline" onClick={() => setTab("shop")}>
-                      Beli di Pet Shop
-                    </button>
-                    .
-                  </p>
+                  <button
+                    type="button"
+                    className="mt-2.5 cursor-pointer text-xs font-bold text-[var(--min-link)] underline"
+                    onClick={() => {
+                      sfx("nav_switch");
+                      setTab("shop");
+                    }}
+                  >
+                    Beli makanan di Pet Shop →
+                  </button>
                 )}
-              </SectionCard>
+              </div>
+            </section>
 
-              <SectionCard title="Level & Tahap Pertumbuhan Pet">
-                <ol className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                  {STAGE_NAME.map((s, i) => (
-                    <li
-                      key={s}
-                      className={cn(
-                        "rounded-2xl border-[1.5px] border-[var(--min-border)] bg-[var(--min-surface)] p-2.5 text-center font-display text-sm font-bold shadow-[0_2px_0_var(--min-card-edge)]",
-                        i <= stage ? "bg-[var(--bg-success-soft)] text-[var(--text-success-soft)]" : "opacity-65 text-[var(--text-muted)]"
-                      )}
+            {/* TENGAH: Pet besar berdiri di atas lingkaran kapsul */}
+            <section aria-label="Pet" className="order-1 flex flex-col items-center justify-end py-2 lg:order-2 lg:py-4">
+              <p key={line} role="status" className="pet-bubble animate-pop mb-2 max-w-[280px] text-center">
+                {line}
+              </p>
+
+              <div className="relative flex w-full justify-center">
+                {burst && (
+                  <div key={`fx-${burst.id}`} className="pointer-events-none absolute inset-x-0 -top-2 z-10 flex flex-col items-center gap-1" aria-hidden>
+                    <span className="text-3xl" style={{ animation: "floatUp 1.3s ease-out both" }}>
+                      {burst.emoji}
+                    </span>
+                    {burst.delta && (
+                      <span
+                        className="rounded-full bg-[var(--min-gold)] px-2.5 py-0.5 font-display text-xs font-extrabold text-[var(--min-gold-text)]"
+                        style={{ animation: "floatUp 1.4s ease-out 0.08s both" }}
+                      >
+                        {burst.delta}
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handleTap}
+                  onPointerDown={startPress}
+                  onPointerUp={cancelLongPress}
+                  onPointerLeave={cancelLongPress}
+                  onPointerCancel={cancelLongPress}
+                  aria-label={stage === 0 ? `Ketuk telur ${d.pet.name}` : `Ketuk atau tahan untuk mengelus ${d.pet.name}`}
+                  className={cn(
+                    "group relative block size-[min(76vw,300px)] cursor-pointer select-none border-0 bg-transparent p-0 transition-transform duration-150 hover:scale-[1.03] active:scale-95 lg:size-[clamp(280px,48vh,400px)]",
+                    hop && "animate-hop"
+                  )}
+                >
+                  <span className="pet-floor pointer-events-none absolute inset-x-[10%] bottom-0 h-7 rounded-full" aria-hidden />
+                  <PetSprite
+                    type={d.pet.type}
+                    stage={stage}
+                    pose={pose ?? (tired ? "sad" : "cheer")}
+                    equipped={d.pet.equipped}
+                    tired={tired && mood !== "happy"}
+                    className="size-full"
+                    label={d.pet.name}
+                  />
+                </button>
+              </div>
+
+              <div className="pet-glass-panel mt-3 flex flex-col items-center px-5 py-2.5">
+                <div className="flex items-center justify-center gap-1.5">
+                  <h2 className="font-display text-xl font-bold text-[var(--min-text)] sm:text-2xl">{d.pet.name}</h2>
+                  <button
+                    type="button"
+                    aria-label="Ganti nama pet"
+                    className="flex size-8 cursor-pointer items-center justify-center rounded-full text-[var(--min-muted)] hover:bg-[var(--min-surface-alt)] hover:text-[var(--min-text)]"
+                    onClick={() => {
+                      sfx("ui_click");
+                      setNewName(d.pet.name);
+                      setRename(true);
+                    }}
+                  >
+                    <Pencil className="size-4" aria-hidden />
+                  </button>
+                </div>
+                <p className="text-xs font-bold text-[var(--min-link)]">
+                  {STAGE_NAME[stage]}
+                  {stage === 3 ? " · Bonus +10% Koin/XP" : stage === 2 ? " · Hint Kuis Aktif" : ""}
+                </p>
+              </div>
+            </section>
+
+            {/* KANAN: Status bar Kenyang/Senang + strip Lv 1–4 */}
+            <section aria-label="Status & Tahap" className="pet-glass-panel order-2 space-y-4 p-4 lg:order-3">
+              <div className="space-y-3.5">
+                <Meter icon={<Utensils className="size-4 text-fox" aria-hidden />} label="Kenyang" value={d.pet.hunger} />
+                <Meter icon={<Heart className="size-4 text-[var(--danger)]" aria-hidden />} label="Senang" value={d.pet.happy} />
+              </div>
+
+              <div className="border-t border-[var(--min-border)] pt-3">
+                <p className="mb-2 text-xs font-extrabold uppercase tracking-wide text-[var(--min-muted)]">Tahap Tumbuh</p>
+                <ol className="grid grid-cols-2 gap-2">
+                  {STAGE_NAME.map((_, i) => {
+                    const reached = i <= stage;
+                    const current = i === stage;
+                    return (
+                      <li
+                        key={i}
+                        aria-current={current ? "step" : undefined}
+                        className={cn(
+                          "flex flex-col items-center gap-0.5 rounded-2xl border px-2 py-2 text-center transition-opacity",
+                          current
+                            ? "border-[var(--min-primary)] bg-[var(--min-surface)] shadow-xs"
+                            : reached
+                              ? "border-[var(--min-border)] bg-[var(--min-surface-alt)] opacity-90"
+                              : "border-transparent bg-[var(--min-surface-alt)]/60 opacity-55"
+                        )}
+                      >
+                        <span className="inline-flex items-center gap-1 font-display text-xs font-extrabold text-[var(--min-text)]">
+                          {reached ? <Check className="size-3.5 text-[var(--success)]" aria-hidden /> : <Lock className="size-3" aria-hidden />}
+                          Lv {i + 1}
+                        </span>
+                        <span className="text-[10px] font-semibold leading-tight text-[var(--min-muted)]">{TAHAP_SYARAT[i]}</span>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
+            </section>
+          </div>
+        </div>
+      )}
+
+      {tab === "shop" && (
+        <div className="mx-auto max-w-3xl" role="tabpanel">
+          <SectionCard title={`Pet Shop · 🪙 ${d.stats.coins}`}>
+            <h3 className="mb-2 font-display text-lg font-bold">Makanan</h3>
+            <div className="mb-4 grid gap-3 sm:grid-cols-2">
+              {foods.map((it) => (
+                <ShopCard key={it.id} it={it} coins={d.stats.coins} owned={false} extra={`Punya: ${d.pet.foods[it.id] ?? 0}`} onBuy={() => buy(it)} />
+              ))}
+            </div>
+            <h3 className="mb-2 font-display text-lg font-bold">Aksesori</h3>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {accs.map((it) => (
+                <ShopCard key={it.id} it={it} coins={d.stats.coins} owned={d.pet.items.includes(it.id)} onBuy={() => buy(it)} />
+              ))}
+            </div>
+          </SectionCard>
+        </div>
+      )}
+
+      {/* Drawer Samping Inventori (Aksesori / Baju Pet: Coming Soon) */}
+      {drawerOpen && (
+        <>
+          <div
+            className="pet-drawer-backdrop"
+            onClick={() => {
+              sfx("ui_click");
+              setDrawerOpen(false);
+            }}
+            aria-hidden
+          />
+          <aside role="dialog" aria-modal="true" aria-label="Inventori Pet" className="pet-drawer">
+            <div className="flex items-center justify-between border-b border-[var(--min-border)] px-5 py-4">
+              <div className="flex items-center gap-2">
+                <Backpack className="size-5 text-[var(--min-link)]" aria-hidden />
+                <h2 className="font-display text-lg font-bold text-[var(--min-text)]">Inventori Pet</h2>
+              </div>
+              <button
+                type="button"
+                aria-label="Tutup inventori"
+                onClick={() => {
+                  sfx("ui_click");
+                  setDrawerOpen(false);
+                }}
+                className="flex size-9 cursor-pointer items-center justify-center rounded-full border border-[var(--min-border)] bg-[var(--min-surface)] text-[var(--min-text)] hover:bg-[var(--min-surface-alt)]"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+
+            <div className="scroll-thin flex-1 space-y-5 overflow-y-auto p-5">
+              <div>
+                <div className="mb-2.5 flex items-center justify-between">
+                  <h3 className="font-display text-sm font-bold uppercase tracking-wide text-[var(--min-muted)]">Slot Aksesori &amp; Baju</h3>
+                  <span className="rounded-full bg-[var(--min-gold)] px-2.5 py-0.5 font-display text-[11px] font-extrabold text-[var(--min-gold-text)]">
+                    Coming Soon
+                  </span>
+                </div>
+                <div className="space-y-2.5">
+                  {ACCESSORY_SLOTS.map((slot) => (
+                    <div
+                      key={slot.id}
+                      aria-disabled="true"
+                      className="flex items-center gap-3 rounded-2xl border border-dashed border-[var(--min-border-strong)] bg-[var(--min-surface)]/75 p-3 opacity-75"
                     >
-                      {i <= stage ? "✓ " : "🔒 "}
-                      {s}
-                      <span className="mt-0.5 block text-xs font-semibold">{["Awal (Telur)", "Materi 1 selesai", "3 materi selesai", "Semua materi selesai"][i]}</span>
+                      <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[var(--min-surface-alt)] text-2xl" aria-hidden>
+                        {slot.emoji}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-display text-sm font-bold text-[var(--min-text)]">{slot.label}</p>
+                        <p className="text-xs font-semibold text-[var(--min-muted)]">Belum dapat dipasang</p>
+                      </div>
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--min-surface-alt)] px-2.5 py-1 text-[11px] font-bold text-[var(--min-muted)]">
+                        <Lock className="size-3" aria-hidden /> Coming Soon
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="border-t border-[var(--min-border)] pt-4">
+                <h3 className="mb-2 font-display text-sm font-bold uppercase tracking-wide text-[var(--min-muted)]">Stok Makanan</h3>
+                <ul className="flex flex-wrap gap-2">
+                  {foods.map((f) => (
+                    <li key={f.id} className="chip text-xs">
+                      {f.emoji} {f.nama} ×{d.pet.foods[f.id] ?? 0}
                     </li>
                   ))}
-                </ol>
-              </SectionCard>
-            </>
-          )}
-
-          {tab === "shop" && (
-            <SectionCard title={`Pet Shop · 🪙 ${d.stats.coins}`}>
-              <h3 className="mb-2 font-display text-lg font-bold">Makanan</h3>
-              <div className="mb-4 grid gap-3 sm:grid-cols-2">
-                {foods.map((it) => (
-                  <ShopCard key={it.id} it={it} coins={d.stats.coins} owned={false} extra={`Punya: ${d.pet.foods[it.id] ?? 0}`} onBuy={() => buy(it)} />
-                ))}
+                </ul>
               </div>
-              <h3 className="mb-2 font-display text-lg font-bold">Aksesori</h3>
-              <div className="grid gap-3 sm:grid-cols-2">
-                {accs.map((it) => (
-                  <ShopCard key={it.id} it={it} coins={d.stats.coins} owned={d.pet.items.includes(it.id)} onBuy={() => buy(it)} />
-                ))}
-              </div>
-              <p className="mt-3 text-sm font-semibold text-[var(--min-muted)]">Koin didapat dari materi, kuis, eksperimen, dan game.</p>
-            </SectionCard>
-          )}
-
-          {tab === "inv" && (
-            <SectionCard title="Inventori">
-              <h3 className="mb-2 font-display text-lg font-bold">Aksesori</h3>
-              {d.pet.items.length === 0 ? (
-                <p className="rounded-2xl bg-ice p-3 text-sm font-semibold">Belum ada aksesori. Beli di Pet Shop!</p>
-              ) : (
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {d.pet.items.map((id) => {
-                    const it = getItem(id)!;
-                    const on = d.pet.equipped.includes(id);
-                    return (
-                      <div key={id} className={cn("min-card flex min-w-0 items-center gap-3 p-3", on && "bg-[var(--bg-success-soft)] text-[var(--text-success-soft)]")}>
-                        <span className="shrink-0 text-3xl">{it.emoji}</span>
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate font-display font-bold">{it.nama}</p>
-                          <p className="text-xs">Slot: {it.slot}</p>
-                        </div>
-                        <Button size="sm" className="shrink-0 whitespace-nowrap" variant={on ? "secondary" : "primary"} onClick={() => handleEquip(it)} aria-pressed={on}>
-                          {on ? "Lepas" : "Pasang"}
-                        </Button>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-              <h3 className="mb-2 mt-4 font-display text-lg font-bold">Makanan</h3>
-              <ul className="flex flex-wrap gap-2">
-                {foods.map((f) => (
-                  <li key={f.id} className="chip">
-                    {f.emoji} {f.nama} x{d.pet.foods[f.id] ?? 0}
-                  </li>
-                ))}
-              </ul>
-            </SectionCard>
-          )}
-        </div>
-      </div>
+            </div>
+          </aside>
+        </>
+      )}
 
       <Modal
         open={rename}
@@ -315,7 +420,9 @@ export function PetPage() {
         title="Ganti nama pet"
         actions={
           <>
-            <Button variant="secondary" onClick={() => setRename(false)}>Batal</Button>
+            <Button variant="secondary" onClick={() => setRename(false)}>
+              Batal
+            </Button>
             <Button
               variant="gold"
               onClick={() => {
@@ -334,17 +441,40 @@ export function PetPage() {
   );
 }
 
+function Meter({ icon, label, value }: { icon: React.ReactNode; label: string; value: number }) {
+  return (
+    <div>
+      <div className="mb-1 flex items-center justify-between text-sm font-bold text-[var(--min-text)]">
+        <span className="inline-flex items-center gap-1.5">
+          {icon} {label}
+        </span>
+        <span>{Math.round(value)}%</span>
+      </div>
+      <ProgressBar pct={value} label={label} className="!h-2.5" />
+    </div>
+  );
+}
+
 function ShopCard({ it, coins, owned, extra, onBuy }: { it: PetItem; coins: number; owned: boolean; extra?: string; onBuy: () => void }) {
   const can = coins >= it.harga;
   return (
     <div className={cn("min-card flex min-w-0 items-center gap-2.5 p-3", owned && "bg-[var(--bg-success-soft)] text-[var(--text-success-soft)]")}>
-      <span className="shrink-0 text-3xl" aria-hidden>{it.emoji}</span>
+      <span className="shrink-0 text-3xl" aria-hidden>
+        {it.emoji}
+      </span>
       <div className="min-w-0 flex-1">
         <p className="truncate font-display font-bold leading-tight">{it.nama}</p>
         <p className="text-xs leading-snug">{it.deskripsi}</p>
         {extra && <p className="text-xs font-bold">{extra}</p>}
       </div>
-      <Button size="sm" className="shrink-0 whitespace-nowrap" variant={owned ? "secondary" : can ? "gold" : "secondary"} disabled={owned} onClick={onBuy} aria-label={`Beli ${it.nama} seharga ${it.harga} koin`}>
+      <Button
+        size="sm"
+        className="shrink-0 whitespace-nowrap"
+        variant={owned ? "secondary" : can ? "gold" : "secondary"}
+        disabled={owned}
+        onClick={onBuy}
+        aria-label={`Beli ${it.nama} seharga ${it.harga} koin`}
+      >
         {owned ? "Dimiliki" : `🪙 ${it.harga}`}
       </Button>
     </div>

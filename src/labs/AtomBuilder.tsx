@@ -65,16 +65,16 @@ function BuilderLab({ rows, setRows }: { rows: string[][]; setRows: (r: string[]
     if (!el) return;
     const row = [String(p), String(n), String(e), `${el.nama} (${el.sym})`, text, charge > 0 ? `+${charge}` : String(charge), jenis];
     if (rows.some((r) => r[0] === row[0] && r[1] === row[1] && r[2] === row[2])) return;
-    sfx("correct");
+    sfx("lab_complete");
     setRows([...rows, row]);
   };
 
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <div className="space-y-3">
-        <Counter label="Proton" value={p} set={(v) => { setP(v); }} max={36} color="#F57C1F" />
-        <Counter label="Neutron" value={n} set={setN} max={50} color="#E3E8F4" />
-        <Counter label="Elektron" value={e} set={setE} max={40} color="#2563EB" />
+        <Counter label="Proton" value={p} set={(v) => { sfx("lab_particle_add", { particle: "proton" }); setP(v); }} max={36} color="#F57C1F" />
+        <Counter label="Neutron" value={n} set={(v) => { sfx("lab_particle_add", { particle: "neutron" }); setN(v); }} max={50} color="#E3E8F4" />
+        <Counter label="Elektron" value={e} set={(v) => { sfx("lab_particle_add", { particle: "electron" }); setE(v); }} max={40} color="#2563EB" />
         <div className="flex flex-wrap gap-2" aria-label="Contoh cepat">
           {PRESETS.map((x) => (
             <button

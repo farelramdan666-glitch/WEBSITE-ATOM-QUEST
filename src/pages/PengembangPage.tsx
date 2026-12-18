@@ -9,17 +9,18 @@ import { PENGEMBANG_INFO } from "../data/pengembang";
 
 export function PengembangPage() {
   const { accessStage } = useApp();
+  const dosen = PENGEMBANG_INFO.identitasAkademik.dosenPengampu.trim();
+  const emailKontak = PENGEMBANG_INFO.kontak.email.trim();
 
   return (
     <div className="relative min-h-screen text-[var(--min-text)]">
       <MinimalAtomicBg variant="home" />
-      {/* Topbar ringkas (selalu bisa dibuka baik dari beranda publik maupun setelah login) */}
       <header className="sticky top-0 z-20 border-b border-[var(--min-border)] bg-[var(--nav-bg)] backdrop-blur-md">
         <div className="mx-auto flex h-[64px] max-w-[1180px] items-center justify-between gap-3 px-4 sm:px-6">
           <Button variant="secondary" size="sm" onClick={() => go(accessStage === "siap" ? "/home" : "/")}>
             <ArrowLeft className="size-4" /> Kembali
           </Button>
-          <span className="font-display text-base font-bold text-[var(--min-text)] sm:text-lg">Pengembang Website</span>
+          <span className="font-display text-base font-bold text-[var(--min-text)] sm:text-lg">Tentang</span>
           <div className="flex items-center gap-2">
             <ThemeToggleButton className="!size-[40px] !min-h-[40px] !min-w-[40px]" />
             <MuteButton className="!size-[40px] !min-h-[40px] !min-w-[40px]" />
@@ -55,56 +56,54 @@ export function PengembangPage() {
               </h2>
               <dl className="space-y-1.5 text-sm">
                 <div>
-                  <dt className="text-xs font-bold uppercase text-[var(--text-muted)]">Program Studi &amp; Kampus</dt>
+                  <dt className="text-xs font-bold uppercase text-[var(--text-muted)]">Program Studi</dt>
                   <dd className="font-bold text-[var(--text-main)]">
-                    {PENGEMBANG_INFO.identitasAkademik.prodi}, {PENGEMBANG_INFO.identitasAkademik.universitas}
+                    {PENGEMBANG_INFO.identitasAkademik.prodi}, {PENGEMBANG_INFO.identitasAkademik.fakultas}
                   </dd>
                 </div>
                 <div>
                   <dt className="text-xs font-bold uppercase text-[var(--text-muted)]">Mata Kuliah</dt>
                   <dd className="font-bold text-[var(--text-main)]">{PENGEMBANG_INFO.identitasAkademik.mataKuliah}</dd>
                 </div>
-                <div>
-                  <dt className="text-xs font-bold uppercase text-[var(--text-muted)]">Dosen Pengampu</dt>
-                  <dd className="font-bold text-[var(--text-main)]">{PENGEMBANG_INFO.identitasAkademik.dosenPengampu}</dd>
-                </div>
+                {dosen && (
+                  <div>
+                    <dt className="text-xs font-bold uppercase text-[var(--text-muted)]">Dosen Pengampu</dt>
+                    <dd className="font-bold text-[var(--text-main)]">{dosen}</dd>
+                  </div>
+                )}
               </dl>
             </div>
 
             <div className="glass-soft p-5">
               <h2 className="mb-2 flex items-center gap-2 font-display text-lg font-bold text-[var(--text-main)]">
-                <Sparkles className="size-5 text-[var(--accent-gold)]" aria-hidden /> Sasaran &amp; Kontak
+                <Sparkles className="size-5 text-[var(--accent-gold)]" aria-hidden /> Sasaran Pembelajaran
               </h2>
               <p className="text-sm font-bold text-[var(--text-main)]">{PENGEMBANG_INFO.sasaranPengguna}</p>
-              <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-[var(--line)] bg-[var(--surface-soft)] p-3 text-sm">
-                <Mail className="mt-0.5 size-4 shrink-0 text-[var(--accent)]" aria-hidden />
-                <div>
-                  <p className="font-bold text-[var(--text-main)]">{PENGEMBANG_INFO.kontak.email}</p>
-                  <p className="text-xs font-semibold text-[var(--text-muted)]">{PENGEMBANG_INFO.kontak.institusi}</p>
+              <p className="mt-1 text-xs font-semibold text-[var(--text-muted)]">{PENGEMBANG_INFO.kontak.institusi}</p>
+              {emailKontak && (
+                <div className="mt-3 flex items-center gap-2.5 rounded-xl border border-[var(--line)] bg-[var(--surface-soft)] p-3 text-sm">
+                  <Mail className="size-4 shrink-0 text-[var(--accent)]" aria-hidden />
+                  <p className="font-bold text-[var(--text-main)]">{emailKontak}</p>
                 </div>
-              </div>
-              <p className="mt-2.5 text-xs font-semibold text-[var(--text-muted)]">
-                Catatan: Ubah data placeholder pada berkas <code>src/data/pengembang.ts</code> untuk menampilkan nama anggota &amp; kontak resmi.
-              </p>
+              )}
             </div>
           </section>
         </Reveal>
 
-        {/* Kartu Anggota Tim */}
+        {/* Anggota Tim (Nama & NIM saja) */}
         <Reveal delay={120}>
           <section className="glass-soft p-5 sm:p-6">
             <h2 className="mb-4 flex items-center gap-2 font-display text-xl font-bold text-[var(--text-main)]">
-              <Users className="size-5 text-[var(--accent)]" aria-hidden /> Anggota Tim Pengembang
+              <Users className="size-5 text-[var(--accent)]" aria-hidden /> Tim Pengembang
             </h2>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
               {PENGEMBANG_INFO.anggota.map((a, idx) => (
-                <div key={idx} className="rounded-2xl border border-[var(--line)] bg-[var(--surface-soft)] p-4 text-center">
-                  <div className="mx-auto mb-2.5 flex size-14 items-center justify-center rounded-full border-2 border-[var(--navy-ink)] bg-[var(--surface)] font-display text-xl font-bold text-[var(--accent)]">
+                <div key={a.nim} className="rounded-2xl border border-[var(--line)] bg-[var(--surface-soft)] p-4 text-center">
+                  <div className="mx-auto mb-2.5 flex size-12 items-center justify-center rounded-full border-2 border-[var(--navy-ink)] bg-[var(--surface)] font-display text-lg font-bold text-[var(--accent)]">
                     {idx + 1}
                   </div>
-                  <p className="font-display text-base font-bold text-[var(--text-main)]">{a.nama}</p>
-                  <p className="text-xs font-bold text-[var(--accent)]">{a.nim}</p>
-                  <p className="mt-1 text-xs font-semibold text-[var(--text-muted)]">{a.peran}</p>
+                  <p className="font-display text-sm font-bold text-[var(--text-main)]">{a.nama}</p>
+                  <p className="mt-0.5 text-xs font-bold text-[var(--accent)]">{a.nim}</p>
                 </div>
               ))}
             </div>
@@ -116,7 +115,7 @@ export function PengembangPage() {
           <section className="grid gap-4 md:grid-cols-2">
             <div className="glass-soft p-5">
               <h2 className="mb-3 flex items-center gap-2 font-display text-lg font-bold text-[var(--text-main)]">
-                <Cpu className="size-5 text-[var(--accent)]" aria-hidden /> Teknologi yang Digunakan
+                <Cpu className="size-5 text-[var(--accent)]" aria-hidden /> Teknologi
               </h2>
               <ul className="space-y-1.5 text-sm font-semibold text-[var(--text-main)]">
                 {PENGEMBANG_INFO.teknologi.map((t) => (
@@ -130,7 +129,7 @@ export function PengembangPage() {
 
             <div className="glass-soft p-5">
               <h2 className="mb-3 flex items-center gap-2 font-display text-lg font-bold text-[var(--text-main)]">
-                <ShieldAlert className="size-5 text-[var(--accent-gold)]" aria-hidden /> Sumber Aset &amp; Referensi
+                <ShieldAlert className="size-5 text-[var(--accent-gold)]" aria-hidden /> Sumber Aset
               </h2>
               <ul className="list-disc space-y-1.5 pl-5 text-sm font-semibold text-[var(--text-muted)]">
                 {PENGEMBANG_INFO.sumberAsetDanLisensi.map((s) => (

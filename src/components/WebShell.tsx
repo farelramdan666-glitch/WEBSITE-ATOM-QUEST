@@ -101,7 +101,7 @@ export function WebShell({ children }: { children: ReactNode }) {
   ];
 
   const navTo = (to: string) => {
-    sfx("click");
+    sfx("nav_switch");
     setMenuOpen(false);
     if (currentPath() !== to) go(to);
   };

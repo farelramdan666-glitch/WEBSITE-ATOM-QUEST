@@ -12,13 +12,25 @@ import {
 import { doc, getDoc } from "firebase/firestore";
 import { auth, db, isFirebaseConfigured } from "./client";
 import { normalizeClassCode, validateClassCodeFormat } from "./classCode";
-import { localVerifyClassCode } from "./localFallback";
 import type { AuthProfile } from "../core/types";
 import { DEFAULT_PENGATURAN, type KelasDoc } from "./firestore";
 
 const INTENT_KEY = "atomquest.auth.intent";
 
 export type LoginIntent = "siswa" | "guru";
+export type UserRole = "admin" | "guru" | "siswa";
+
+const DEV_ADMIN_EMAILS = new Set([
+  "25112104035@mhs.unesa.ac.id",
+  "25112104039@mhs.unesa.ac.id",
+  "25112104041@mhs.unesa.ac.id",
+  "25112104056@mhs.unesa.ac.id",
+  "25112104059@mhs.unesa.ac.id",
+]);
+
+export function normalizeEmail(email: string | null | undefined): string {
+  return (email ?? "").trim().toLowerCase();
+}
 
 export function setPendingLoginIntent(intent: LoginIntent) {
   try {
@@ -41,8 +53,8 @@ export function consumePendingLoginIntent(): LoginIntent | null {
 function toAuthProfile(u: User): AuthProfile {
   return {
     uid: u.uid,
-    email: u.email || "",
-    displayName: u.displayName || "Petualang Atom",
+    email: normalizeEmail(u.email),
+    displayName: u.displayName || "Siswa",
     lastLoginAt: Date.now(),
     mode: "firebase",
   };
@@ -50,10 +62,11 @@ function toAuthProfile(u: User): AuthProfile {
 
 /**
  * Login Google resmi (popup, dengan cadangan redirect bila popup diblokir).
+ * Tidak ada mode demo, tamu, atau profil lokal pengganti.
  */
 async function signInGoogleWithIntent(intent: LoginIntent): Promise<{ user?: User; redirected?: boolean }> {
   if (!isFirebaseConfigured || !auth) {
-    throw new Error("Firebase belum dikonfigurasi.");
+    throw new Error("Firebase belum dikonfigurasi. Lengkapi berkas .env terlebih dahulu.");
   }
 
   await setPersistence(auth, browserLocalPersistence);
@@ -81,68 +94,76 @@ async function signInGoogleWithIntent(intent: LoginIntent): Promise<{ user?: Use
 }
 
 export async function loginWithGoogle(): Promise<{ profile?: AuthProfile; redirected?: boolean }> {
-  if (!isFirebaseConfigured || !auth) {
-    return {
-      profile: {
-        uid: "local-siswa-1",
-        email: "siswa@lokal",
-        displayName: "Siswa Atom Quest",
-        lastLoginAt: Date.now(),
-        mode: "firebase",
-      },
-    };
-  }
   const res = await signInGoogleWithIntent("siswa");
   if (res.redirected || !res.user) return { redirected: true };
   return { profile: toAuthProfile(res.user) };
 }
 
 /**
- * Login Guru memakai akun Google dan diverifikasi terhadap koleksi Firestore `guruTerdaftar`.
- * Saat .env Firebase belum diisi, langsung masuk memakai profil guru lokal agar pengaturan dalam aplikasi bisa diuji.
+ * Menentukan peran akun dari Firestore berdasarkan email (trim().toLowerCase()):
+ * 1. Koleksi `admin/{email}` ada -> "admin" (otomatis boleh membuat kelas & kelola guru)
+ * 2. Koleksi `guru/{email}` ada dengan `active: true` -> "guru"
+ * 3. Lainnya -> "siswa"
  */
-export async function loginGuruWithGoogle(): Promise<{
-  uid: string;
-  email: string;
-  nama?: string;
-  redirected?: boolean;
-}> {
-  if (!isFirebaseConfigured || !auth || !db) {
-    return {
-      uid: "local-guru",
-      email: "guru@lokal",
-      nama: "Guru Atom Quest",
-    };
+export async function resolveUserRole(email: string | null | undefined): Promise<{ role: UserRole; nama?: string }> {
+  const emailKey = normalizeEmail(email);
+  if (!emailKey) return { role: "siswa" };
+  if (DEV_ADMIN_EMAILS.has(emailKey)) return { role: "admin" };
+  if (!isFirebaseConfigured || !db) return { role: "siswa" };
+
+  try {
+    const adminSnap = await getDoc(doc(db, "admin", emailKey));
+    if (adminSnap.exists()) {
+      const data = adminSnap.data() as { nama?: string };
+      return { role: "admin", nama: data?.nama };
+    }
+  } catch {
+    // lanjut cek guru
   }
-  const res = await signInGoogleWithIntent("guru");
-  if (res.redirected || !res.user) {
-    return { uid: "", email: "", redirected: true };
+
+  try {
+    const guruSnap = await getDoc(doc(db, "guru", emailKey));
+    if (guruSnap.exists()) {
+      const data = guruSnap.data() as { active?: boolean; nama?: string };
+      if (data?.active === true) {
+        return { role: "guru", nama: data.nama };
+      }
+    }
+  } catch {
+    // bukan guru
   }
-  const check = await verifyGuruWhitelist(res.user.email);
-  if (!check.allowed) {
-    await signOut(auth).catch(() => {});
-    throw new Error("Akun Google ini belum terdaftar sebagai guru.");
-  }
-  return {
-    uid: res.user.uid,
-    email: res.user.email || "",
-    nama: check.nama || res.user.displayName || undefined,
-  };
+
+  return { role: "siswa" };
 }
 
-export async function verifyGuruWhitelist(email: string | null | undefined): Promise<{ allowed: boolean; nama?: string }> {
-  if (!db || !email) return { allowed: false };
-  const emailKey = email.trim().toLowerCase();
-  if (!emailKey) return { allowed: false };
-  try {
-    const snap = await getDoc(doc(db, "guruTerdaftar", emailKey));
-    if (!snap.exists()) return { allowed: false };
-    const data = snap.data() as { aktif?: boolean; nama?: string };
-    if (data.aktif === false) return { allowed: false };
-    return { allowed: true, nama: data.nama };
-  } catch {
-    return { allowed: false };
+export interface GuruSignInResult {
+  uid: string;
+  email: string;
+  displayName: string;
+  role: UserRole;
+  nama?: string;
+  redirected?: boolean;
+}
+
+/**
+ * Login Google untuk jalur Guru/Admin.
+ * Jika akun belum disetujui (role === "siswa"), sesi Google tetap aktif agar pengguna
+ * dapat mengirim pengajuan guru ke koleksi `pengajuanGuru`.
+ */
+export async function loginGuruWithGoogle(): Promise<GuruSignInResult> {
+  const res = await signInGoogleWithIntent("guru");
+  if (res.redirected || !res.user) {
+    return { uid: "", email: "", displayName: "", role: "siswa", redirected: true };
   }
+  const email = normalizeEmail(res.user.email);
+  const { role, nama } = await resolveUserRole(email);
+  return {
+    uid: res.user.uid,
+    email,
+    displayName: res.user.displayName || "",
+    role,
+    nama: nama || res.user.displayName || undefined,
+  };
 }
 
 export async function consumeGoogleRedirect(): Promise<{ user: User; intent: LoginIntent | null } | null> {
@@ -158,7 +179,7 @@ export async function consumeGoogleRedirect(): Promise<{ user: User; intent: Log
 
 export async function verifyClassCode(rawCode: string): Promise<{ ok: true; kelas: KelasDoc } | { ok: false; message: string }> {
   if (!isFirebaseConfigured || !db) {
-    return localVerifyClassCode(rawCode);
+    return { ok: false, message: "Firebase belum dikonfigurasi." };
   }
   const kode = normalizeClassCode(rawCode);
   const fmtErr = validateClassCodeFormat(kode);
@@ -167,7 +188,7 @@ export async function verifyClassCode(rawCode: string): Promise<{ ok: true; kela
   try {
     const snap = await getDoc(doc(db, "kelas", kode));
     if (!snap.exists()) {
-      return { ok: false, message: "Kode kelas tidak ditemukan." };
+      return { ok: false, message: "Kode kelas tidak ditemukan. Minta kode kelas ke gurumu." };
     }
     const raw = snap.data() as Omit<KelasDoc, "kodeKelas">;
     if (raw.arsip) {

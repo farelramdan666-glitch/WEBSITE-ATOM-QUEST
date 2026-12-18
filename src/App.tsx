@@ -2,7 +2,7 @@ import { useEffect, type ReactNode } from "react";
 import { Lock } from "lucide-react";
 import { AppProvider, useApp } from "./core/store";
 import { go, replace, useRoute } from "./core/router";
-import { startBgm } from "./core/audio";
+import { bgmTrackForRoute, setBgmTrack, startBgm } from "./core/audio";
 import { AtomLogo } from "./components/art/AtomLogo";
 import { AppShell, Button, CelebrationLayer, ConfirmModal, SectionCard, ToastLayer } from "./components/ui";
 import { WebShell } from "./components/WebShell";
@@ -66,9 +66,8 @@ const LEARN_ROUTES = ["home", "profil", "petunjuk", "tujuan", "materi", "lab", "
 function Router() {
   const fullPath = useRoute();
   const basePath = fullPath.split("?")[0];
-  const isChangeClass = basePath === "/kode-kelas" && fullPath.includes("ganti=1");
 
-  const { data, accessStage, settings, guru, authReady, kelasConfig, notify } = useApp();
+  const { data, accessStage, settings, guru, pendingGuruAuth, authReady, kelasConfig, notify } = useApp();
   const seg = basePath.split("/").filter(Boolean);
   const head = seg[0] ?? "";
 
@@ -80,7 +79,7 @@ function Router() {
     if (seg[1] === "masuk") {
       if (guru) redirect = "/guru";
     } else if (authReady && !guru) {
-      redirect = data ? "/home" : "/guru/masuk";
+      redirect = pendingGuruAuth ? "/guru/masuk" : data ? "/home" : "/guru/masuk";
     }
   } else if (head === "pengembang" || head === "gaya") {
     // Halaman Pengembang & galeri gaya boleh diakses kapan saja (publik maupun sudah login)
@@ -94,12 +93,15 @@ function Router() {
       if (accessStage === "anonim") {
         redirect = "/";
         redirectReason = STAGE_BLOCK_MSG.anonim;
+      } else if (accessStage === "siap") {
+        // Onboarding terkunci setelah selesai: tidak bisa dibuka ulang untuk mengubah kelas/absen/karakter/pet
+        redirect = "/home";
       } else if (head === "kode-kelas") {
-        if (accessStage !== "login" && !isChangeClass) {
+        if (accessStage !== "login") {
           redirect = stageToRoute(accessStage);
         }
       } else if (head === "karakter") {
-        if (accessStage !== "kelas_terverifikasi" && !isChangeClass) {
+        if (accessStage !== "kelas_terverifikasi") {
           redirect = stageToRoute(accessStage);
           if (accessStage === "login") redirectReason = STAGE_BLOCK_MSG.login;
         }
@@ -128,14 +130,19 @@ function Router() {
     replace(redirect);
   }, [redirect, redirectReason, notify]);
 
+  // Ganti tema BGM otomatis sesuai halaman aktif (lobby / lab / game / quiz)
+  useEffect(() => {
+    setBgmTrack(bgmTrackForRoute(basePath));
+  }, [basePath]);
+
   // Musik dimulai setelah interaksi pertama (kebijakan autoplay peramban)
   useEffect(() => {
     const on = () => {
-      if (settings.music) startBgm();
+      if (settings.music) startBgm(bgmTrackForRoute(basePath));
     };
     window.addEventListener("pointerdown", on, { once: true });
     return () => window.removeEventListener("pointerdown", on);
-  }, [settings.music]);
+  }, [settings.music, basePath]);
 
   // Tunggu status auth Firebase selesai sebelum menggambar halaman (hindari kilatan layar login)
   if (!authReady) {

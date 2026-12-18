@@ -1,9 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { AccessStage, AccountDraft, AuthProfile, Character, PetType, Settings, Soal, UserData } from "./types";
 import {
+  clearLocalTrialAccounts,
   clearUser,
   getAccountByUid,
-  getActiveAccount,
   getUnlinkedLegacyUser,
   loadSettings,
   markLegacyHandled,
@@ -20,11 +20,13 @@ import {
   loginGuruWithGoogle as firebaseLoginGuru,
   loginWithGoogle,
   logoutFirebase,
+  normalizeEmail,
+  resolveUserRole,
   subscribeAuth,
   userToAuthProfile,
-  verifyGuruWhitelist,
 } from "../firebase/auth";
 import { isFirebaseConfigured } from "../firebase/client";
+import { setCompanionPrefs } from "./petBus";
 import {
   claimClassAndAbsen,
   DEFAULT_PENGATURAN,
@@ -62,6 +64,13 @@ export interface GuruSession {
   uid: string;
   email: string;
   nama?: string;
+  role: "admin" | "guru";
+}
+
+export interface PendingGuruAuth {
+  uid: string;
+  email: string;
+  displayName: string;
 }
 
 const GURU_KEY = "atomquest.guru.v1";
@@ -110,6 +119,7 @@ interface Ctx {
   percobaanTambahan: Record<string, number>;
   activeSoalBank: Soal[];
   guru: GuruSession | null;
+  pendingGuruAuth: PendingGuruAuth | null;
   guruRejectedMsg: string;
   clearGuruRejectedMsg: () => void;
   authReady: boolean;
@@ -122,7 +132,7 @@ interface Ctx {
   markMission: (key: "concept" | "lab" | "game") => void;
   dismissCelebration: () => void;
   loginStudentWithGoogle: () => Promise<AccessStage | "redirect">;
-  loginTeacherWithGoogle: () => Promise<"ok" | "redirect">;
+  loginTeacherWithGoogle: () => Promise<"ok" | "pending" | "redirect">;
   logoutStudent: () => Promise<void>;
   completeClassStep: (kodeKelas: string, absen: number, kelasDoc: KelasDoc) => Promise<AccessStage>;
   selectCharacterStep: (character: Character) => void;
@@ -141,7 +151,7 @@ const AppCtx = createContext<Ctx | null>(null);
 let uid = 1;
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [account, setAccount] = useState<AccountDraft | null>(() => (!isFirebaseConfigured ? getActiveAccount() : null));
+  const [account, setAccount] = useState<AccountDraft | null>(null);
   const accountRef = useRef<AccountDraft | null>(account);
   accountRef.current = account;
 
@@ -160,14 +170,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [catatanGuru, setCatatanGuru] = useState("");
   const [percobaanTambahan, setPercobaanTambahan] = useState<Record<string, number>>({});
   const [activeSoalBank, setActiveSoalBank] = useState<Soal[]>(BANK);
-  const [guru, setGuruState] = useState<GuruSession | null>(() => {
-    try {
-      const raw = sessionStorage.getItem(GURU_KEY);
-      return raw ? (JSON.parse(raw) as GuruSession) : null;
-    } catch {
-      return null;
-    }
-  });
+  const [guru, setGuruState] = useState<GuruSession | null>(null);
+  const [pendingGuruAuth, setPendingGuruAuth] = useState<PendingGuruAuth | null>(null);
   const [guruRejectedMsg, setGuruRejectedMsg] = useState("");
   const [authReady, setAuthReady] = useState(!isFirebaseConfigured);
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -215,7 +219,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     try {
       const ptr = await loadUserClassPointer(authProfile.uid);
       const kode = ptr?.kodeKelas || draft.kodeKelas;
-      const absen = ptr?.absen ?? draft.absen;
 
       if (kode) {
         const sDoc = await loadSiswaDoc(kode, authProfile.uid);
@@ -267,13 +270,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
             userData: mergedUser,
           };
           if (sDoc.percobaanTambahan) setPercobaanTambahan(sDoc.percobaanTambahan);
-        } else if (kode && absen) {
-          draft = {
-            ...draft,
-            kodeKelas: kode,
-            absen,
-            stage: draft.character ? "karakter_dipilih" : "kelas_terverifikasi",
-          };
+        } else {
+          // Dokumen siswa di kelas tidak ditemukan (misal di-reset oleh guru) -> ulangi onboarding kelas
+          draft = { auth: authProfile, stage: "login" };
         }
       }
     } catch {
@@ -282,6 +281,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     return draft;
   }, []);
+
+  const clearSessionState = useCallback(() => {
+    setGuruSession(null);
+    setPendingGuruAuth(null);
+    setCatatanGuru("");
+    setPercobaanTambahan({});
+    setKelasConfig(DEFAULT_PENGATURAN);
+    setGuruRejectedMsg("");
+    clearLocalTrialAccounts();
+    try {
+      localStorage.removeItem(DAILY_KEY);
+      localStorage.removeItem("atomquest.pet.companion.v1");
+    } catch {
+      // abaikan
+    }
+    setCompanionPrefs({ corner: "br", hidden: false, small: false, quiet: false, lastSeen: 0 });
+    setDailyMission({ date: todayStr(), concept: false, lab: false, game: false });
+    persistAccount(null);
+  }, [persistAccount, setGuruSession]);
 
   // Pantau status auth Firebase & tangani redirect Google sebelum UI dirender
   useEffect(() => {
@@ -297,22 +315,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const redir = await consumeGoogleRedirect();
       if (!redir || cancelled) return;
       if (redir.intent === "guru") {
-        const wl = await verifyGuruWhitelist(redir.user.email);
-        if (!wl.allowed) {
-          redirectHandled = true;
-          await logoutFirebase().catch(() => {});
-          if (!cancelled) {
-            setGuruSession(null);
-            persistAccount(null);
-            setGuruRejectedMsg("Akun Google ini belum terdaftar sebagai guru.");
-          }
-          return;
-        }
-        if (!cancelled) {
+        const email = normalizeEmail(redir.user.email);
+        const { role, nama } = await resolveUserRole(email);
+        if (cancelled) return;
+        if (role === "admin" || role === "guru") {
+          setPendingGuruAuth(null);
           setGuruSession({
             uid: redir.user.uid,
-            email: redir.user.email || "",
-            nama: wl.nama || redir.user.displayName || undefined,
+            email,
+            nama: nama || redir.user.displayName || undefined,
+            role,
+          });
+        } else {
+          redirectHandled = true;
+          setGuruSession(null);
+          setPendingGuruAuth({
+            uid: redir.user.uid,
+            email,
+            displayName: redir.user.displayName || "",
           });
         }
       }
@@ -323,19 +343,28 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const unsub = subscribeAuth(async (user) => {
         if (cancelled) return;
         if (!user) {
-          setGuruSession(null);
-          persistAccount(null);
+          clearSessionState();
           setAuthReady(true);
           return;
         }
 
-        const wl = await verifyGuruWhitelist(user.email);
+        const prevUid = accountRef.current?.auth.uid;
+        if (prevUid && prevUid !== user.uid) {
+          // Ganti akun Google -> bersihkan seluruh state sesi lama
+          clearSessionState();
+        }
+
+        const email = normalizeEmail(user.email);
+        const { role, nama } = await resolveUserRole(email);
         if (cancelled) return;
-        if (wl.allowed) {
+
+        if (role === "admin" || role === "guru") {
+          setPendingGuruAuth(null);
           setGuruSession({
             uid: user.uid,
-            email: user.email || "",
-            nama: wl.nama || user.displayName || undefined,
+            email,
+            nama: nama || user.displayName || undefined,
+            role,
           });
         } else {
           setGuruSession(null);
@@ -355,7 +384,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [persistAccount, resolveSignedInProfile, setGuruSession]);
+  }, [clearSessionState, persistAccount, resolveSignedInProfile, setGuruSession]);
 
   const refreshKelasAndSoal = useCallback(async () => {
     const acc = accountRef.current;
@@ -466,7 +495,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
       if (!prev) return;
       if (levelFromXp(next.stats.xp) > levelFromXp(prev.stats.xp)) {
-        sfx("levelup");
+        sfx("pet_levelup");
         triggerPetReact("levelup");
         celebrate("Level Naik!", `Keren! Kamu sekarang Level ${levelFromXp(next.stats.xp)}.`, "🎉");
       }
@@ -474,12 +503,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
       newBadges.forEach((b) => {
         const l = getLencana(b);
         if (l) {
-          sfx("levelup");
+          sfx("pet_levelup");
           triggerPetReact("levelup");
           celebrate("Lencana Baru!", `${l.nama}: ${l.syarat}`, l.emoji);
         }
       });
       if (petStage(next) > petStage(prev)) {
+        sfx("pet_levelup");
         triggerPetReact("levelup");
         celebrate(
           petStage(next) === 1 ? "Petmu Menetas!" : "Petmu Berkembang!",
@@ -519,21 +549,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return draft.stage;
   }, [persistAccount, resolveSignedInProfile]);
 
-  const loginTeacherWithGoogle = useCallback(async (): Promise<"ok" | "redirect"> => {
+  const loginTeacherWithGoogle = useCallback(async (): Promise<"ok" | "pending" | "redirect"> => {
     setGuruRejectedMsg("");
     const res = await firebaseLoginGuru();
     if (res.redirected) return "redirect";
-    setGuruSession({ uid: res.uid, email: res.email, nama: res.nama });
-    return "ok";
+    if (res.role === "admin" || res.role === "guru") {
+      setPendingGuruAuth(null);
+      setGuruSession({ uid: res.uid, email: res.email, nama: res.nama, role: res.role });
+      return "ok";
+    }
+    setGuruSession(null);
+    setPendingGuruAuth({ uid: res.uid, email: res.email, displayName: res.displayName });
+    return "pending";
   }, [setGuruSession]);
 
   const logoutStudent = useCallback(async () => {
     await logoutFirebase().catch(() => {});
-    setGuruSession(null);
-    setCatatanGuru("");
-    setPercobaanTambahan({});
-    persistAccount(null);
-  }, [persistAccount, setGuruSession]);
+    clearSessionState();
+  }, [clearSessionState]);
 
   const completeClassStep = useCallback(
     async (kodeKelas: string, absen: number, kelasDoc: KelasDoc): Promise<AccessStage> => {
@@ -698,9 +731,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const logoutAll = useCallback(async () => {
     await logoutFirebase().catch(() => {});
-    setGuruSession(null);
-    persistAccount(null);
-  }, [persistAccount, setGuruSession]);
+    clearSessionState();
+  }, [clearSessionState]);
 
   const setSettings = useCallback((p: Partial<Settings>) => {
     setSettingsState((s) => {
@@ -735,6 +767,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     percobaanTambahan,
     activeSoalBank,
     guru,
+    pendingGuruAuth,
     guruRejectedMsg,
     clearGuruRejectedMsg,
     authReady,

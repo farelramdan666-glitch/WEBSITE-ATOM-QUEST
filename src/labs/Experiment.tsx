@@ -4,6 +4,8 @@ import { QuestionView } from "../components/QuestionView";
 import type { Soal } from "../core/types";
 import { go } from "../core/router";
 import { useApp, useUser } from "../core/store";
+import { emitPetEvent } from "../core/petBus";
+import { sfx } from "../core/audio";
 import { REWARD } from "../core/gamification";
 import { cn } from "../utils/cn";
 
@@ -51,6 +53,8 @@ export function ExperimentShell({
 
   const complete = () => {
     markMission("lab");
+    emitPetEvent("lab_ok");
+    sfx("lab_complete");
     if (!already) {
       update((x) => ({ ...x, progress: { ...x.progress, lab: { ...x.progress.lab, [id]: true } } }));
       reward(REWARD.lab.xp, REWARD.lab.coins, "Eksperimen selesai!");

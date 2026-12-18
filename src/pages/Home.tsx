@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowRight, Check, ClipboardCheck, FlaskConical, Gamepad2, Lock, Sparkles } from "lucide-react";
 import { Researcher } from "../components/art/Characters";
-import { Pet } from "../components/art/Pets";
+import { PetSprite, type PetPose } from "../components/PetSprite";
 import { Reveal } from "../components/Reveal";
 import { go } from "../core/router";
 import { useApp, useUser } from "../core/store";
 import { getMateriDisplayState, materiDone, petMood, petStage, STAGE_NAME } from "../core/gamification";
+import { usePetInteract, type PetInteractResult } from "../core/usePetInteract";
 import { LENCANA } from "../data/lencana";
 import { MATERI } from "../data/materi";
 import { sfx } from "../core/audio";
@@ -15,13 +16,16 @@ export { SettingsModal } from "../components/ui";
 
 export function HomePage() {
   const d = useUser();
-  const { kelasConfig, catatanGuru, notify, gamifikasiOn, dailyMission, triggerPetReact } = useApp();
+  const { kelasConfig, catatanGuru, notify, gamifikasiOn, dailyMission } = useApp();
 
   const [tipIdx, setTipIdx] = useState(0);
-  const [eggTaps, setEggTaps] = useState(0);
   const [petHop, setPetHop] = useState(false);
+  const [heroPose, setHeroPose] = useState<PetPose | null>(null);
+  const [heroSpeech, setHeroSpeech] = useState<{ id: number; text: string; delta?: string } | null>(null);
+  const [heroHearts, setHeroHearts] = useState<number | null>(null);
 
   const stage = petStage(d);
+  const hungry = stage > 0 && d.pet.hunger < 30;
   const done = materiDone(d);
   const labDone = Object.values(d.progress.lab).filter(Boolean).length;
   const kuisLulus = Object.values(d.progress.kuis).filter((k) => k.lulus).length;
@@ -57,24 +61,23 @@ export function HomePage() {
     return () => window.clearInterval(t);
   }, []);
 
-  const tip = eggTaps >= 3 && stage === 0 ? "Telur bergetar kuat! Selesaikan Materi 1 agar aku menetas!" : tips[tipIdx % tips.length];
-
-  const handlePetClick = () => {
-    sfx("click");
+  const onHeroInteract = useCallback((r: PetInteractResult) => {
+    const id = Date.now();
     setPetHop(true);
-    window.setTimeout(() => setPetHop(false), 500);
-    if (stage === 0) {
-      const nextTap = eggTaps + 1;
-      setEggTaps(nextTap);
-      if (nextTap >= 3) {
-        triggerPetReact("levelup");
-        notify("info", "Telur siap menetas begitu kamu menyelesaikan Materi 1!");
-      }
-    } else {
-      triggerPetReact("correct");
-      setTipIdx((i) => i + 1);
+    setHeroPose(r.pose);
+    setHeroSpeech({ id, text: r.speech, delta: r.delta });
+    if (r.kind === "petting" || r.kind === "tickle") {
+      setHeroHearts(id);
+      window.setTimeout(() => setHeroHearts((cur) => (cur === id ? null : cur)), 1300);
     }
-  };
+    window.setTimeout(() => setPetHop(false), 520);
+    window.setTimeout(() => setHeroPose((cur) => (cur === r.pose ? null : cur)), 2000);
+    window.setTimeout(() => setHeroSpeech((cur) => (cur?.id === id ? null : cur)), 3200);
+  }, []);
+
+  const { startPress, cancelLongPress, handleTap } = usePetInteract(onHeroInteract);
+
+  const tip = heroSpeech?.text ?? tips[tipIdx % tips.length];
 
   const heroSubtitle =
     done === 0
@@ -161,22 +164,47 @@ export function HomePage() {
                 className="animate-pop absolute right-3 top-3 z-20 max-w-[185px] rounded-2xl border-[1.5px] border-[var(--min-border-strong)] bg-[var(--bubble-fill)] px-3 py-1.5 text-center font-display text-xs font-bold leading-snug text-[var(--min-text)] shadow-[var(--min-shadow)] sm:right-5 sm:top-5 sm:max-w-[230px] sm:text-sm"
               >
                 {tip}
+                {heroSpeech?.delta && (
+                  <span className="ml-1 inline-block rounded-full bg-[var(--min-gold)] px-1.5 py-0.5 text-[10px] font-extrabold text-[var(--min-gold-text)]">
+                    {heroSpeech.delta}
+                  </span>
+                )}
               </div>
 
               <button
                 type="button"
-                onClick={handlePetClick}
-                aria-label={`${d.pet.name}, ketuk untuk menyapa (${STAGE_NAME[stage]})`}
-                className="group absolute bottom-6 right-[7%] cursor-pointer border-0 bg-transparent p-0 focus-visible:outline-royal sm:right-[11%]"
+                onClick={handleTap}
+                onPointerDown={startPress}
+                onPointerUp={cancelLongPress}
+                onPointerLeave={cancelLongPress}
+                onPointerCancel={cancelLongPress}
+                aria-label={`${d.pet.name}, ketuk atau tahan untuk mengelus (${STAGE_NAME[stage]})`}
+                className="group absolute bottom-6 right-[7%] cursor-pointer select-none border-0 bg-transparent p-0 focus-visible:outline-royal sm:right-[11%]"
               >
+                {heroHearts !== null && (
+                  <div key={heroHearts} className="pointer-events-none absolute inset-x-0 -top-6 flex justify-center gap-1" aria-hidden>
+                    <span className="animate-emote text-2xl text-[#ff5d7a]">❤️</span>
+                    <span className="animate-emote text-lg text-[#ff5d7a]" style={{ animationDelay: "120ms" }}>
+                      ♥
+                    </span>
+                  </div>
+                )}
                 <div
                   className={cn(
                     "transition-transform",
-                    stage === 0 ? "h-[112px] w-[96px] sm:h-[138px] sm:w-[116px]" : "h-[126px] w-[126px] sm:h-[158px] sm:w-[158px]",
-                    petHop ? "animate-hop" : stage === 0 ? "animate-wobble" : "animate-pet-bob"
+                    stage === 0 ? "h-[116px] w-[100px] sm:h-[144px] sm:w-[122px]" : "h-[138px] w-[138px] sm:h-[172px] sm:w-[172px]",
+                    petHop && "animate-hop"
                   )}
                 >
-                  <Pet type={d.pet.type} stage={stage} mood={petMood(d)} equipped={d.pet.equipped} className="size-full" label={d.pet.name} />
+                  <PetSprite
+                    type={d.pet.type}
+                    stage={stage}
+                    pose={heroPose ?? (hungry ? "sad" : "cheer")}
+                    equipped={d.pet.equipped}
+                    tired={hungry && petMood(d) !== "happy"}
+                    className="size-full"
+                    label={d.pet.name}
+                  />
                 </div>
               </button>
             </>

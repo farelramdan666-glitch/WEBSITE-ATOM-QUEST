@@ -19,7 +19,7 @@ export const PET_SRC: Record<PetType, string> = {
 
 const NAVY = "#09206D";
 
-function AccessoryOverlay({ equipped }: { equipped: string[] }) {
+export function AccessoryOverlay({ equipped }: { equipped: string[] }) {
   if (!equipped.length) return null;
   const has = (id: string) => equipped.includes(id);
   return (
@@ -110,7 +110,10 @@ export function Pet({
     );
   }
 
-  const scale = [1, 0.82, 0.91, 1][stage];
+  const scale = [1, 0.9, 0.96, 1.02][stage];
+  const stageFolder = stage === 1 ? "bayi" : stage === 2 ? "remaja" : "dewasa";
+  const expr = mood === "sad" ? "sad" : mood === "happy" ? "celebrate" : mood === "think" ? "confident" : "cheer";
+  const hdSrc = `/aset-asli/pet-hd/${stageFolder}/${type}-${expr}.png`;
   return (
     <div
       onClick={interactive ? onClick : undefined}
@@ -126,9 +129,12 @@ export function Pet({
     >
       <div className="relative flex h-full w-full items-center justify-center animate-breathe transition-transform duration-300" style={{ transform: `scale(${scale})` }}>
         <img
-          src={PET_SRC[type]}
+          src={hdSrc}
           alt={alt}
           draggable={false}
+          onError={(e) => {
+            if (e.currentTarget.src !== PET_SRC[type]) e.currentTarget.src = PET_SRC[type];
+          }}
           className="h-full w-full object-contain drop-shadow-[0_12px_16px_rgba(9,32,109,0.25)]"
         />
         <AccessoryOverlay equipped={equipped} />

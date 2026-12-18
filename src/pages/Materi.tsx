@@ -10,6 +10,7 @@ import { MATERI, getMateri, type Blok, type Materi as MateriType } from "../data
 import { DIALOG_PENGANTAR } from "../data/dialogPengantar";
 import { go } from "../core/router";
 import { useApp, useUser } from "../core/store";
+import { emitPetEvent } from "../core/petBus";
 import { REWARD, getMateriDisplayState, materiDone } from "../core/gamification";
 import { cn } from "../utils/cn";
 import type { MateriStatus } from "../core/types";
@@ -678,6 +679,7 @@ export function MateriDetail({ id }: { id: number }) {
       setCekFinished(false);
       setCekPassed(false);
     }
+    if (n > maxStepReached) emitPetEvent("tahap");
     if (n >= 1) {
       markMission("concept");
       saveCheckpoint(n, bagianIdx);

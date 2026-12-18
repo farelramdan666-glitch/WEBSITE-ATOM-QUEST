@@ -14,27 +14,14 @@ import {
 } from "firebase/firestore";
 import { db, isFirebaseConfigured } from "./client";
 import { generateClassCode } from "./classCode";
-import {
-  localClaimClassAndAbsen,
-  localCreateKelas,
-  localFetchBankSoal,
-  localFetchCatatanSiswa,
-  localFetchGuruKelas,
-  localFetchKelasSettings,
-  localFetchPercobaanSiswa,
-  localFetchSiswaByKelas,
-  localGrantRemedialAttempt,
-  localLoadSiswaDoc,
-  localLoadUserClassPointer,
-  localRecordPercobaan,
-  localRemoveSiswaFromKelas,
-  localSaveCatatanGuru,
-  localSaveSiswaDoc,
-  localToggleArsipKelas,
-  localUpdateKelasPengaturan,
-  localUpsertSoalDoc,
-} from "./localFallback";
 import type { Character, PetType, Soal, UserData } from "../core/types";
+
+function requireDb() {
+  if (!isFirebaseConfigured || !db) {
+    throw new Error("Firebase belum dikonfigurasi.");
+  }
+  return db;
+}
 
 export interface PengaturanKelas {
   kkm: number;
@@ -65,10 +52,6 @@ export interface KelasDoc {
   createdAt: number;
 }
 
-/**
- * Data siswa yang disimpan di Firestore dibuat seminimal mungkin:
- * hanya nama tampilan, nomor absen, kode kelas, progres belajar, dan skor.
- */
 export interface SiswaDoc {
   uid: string;
   nama: string;
@@ -119,19 +102,128 @@ export interface SoalDoc {
   aktif: boolean;
 }
 
+export type PengajuanStatus = "menunggu" | "disetujui" | "ditolak";
+
+export interface PengajuanGuruDoc {
+  email: string;
+  uid: string;
+  nama: string;
+  sekolah: string;
+  status: PengajuanStatus;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface GuruDoc {
+  email: string;
+  nama: string;
+  sekolah?: string;
+  active: boolean;
+  approvedAt?: number;
+}
+
+/* ==================== PENGAJUAN & KELOLA GURU ==================== */
+
+export async function fetchMyPengajuanGuru(email: string): Promise<PengajuanGuruDoc | null> {
+  const firestore = requireDb();
+  const key = email.trim().toLowerCase();
+  if (!key) return null;
+  const snap = await getDoc(doc(firestore, "pengajuanGuru", key));
+  if (!snap.exists()) return null;
+  return { email: snap.id, ...(snap.data() as Omit<PengajuanGuruDoc, "email">) };
+}
+
+export async function submitPengajuanGuru(params: {
+  email: string;
+  uid: string;
+  nama: string;
+  sekolah: string;
+}): Promise<PengajuanGuruDoc> {
+  const firestore = requireDb();
+  const key = params.email.trim().toLowerCase();
+  const nama = params.nama.trim();
+  const sekolah = params.sekolah.trim();
+  if (!key) throw new Error("Email akun Google tidak ditemukan.");
+  if (nama.length < 2) throw new Error("Nama minimal 2 karakter.");
+  if (sekolah.length < 2) throw new Error("Nama sekolah minimal 2 karakter.");
+
+  const now = Date.now();
+  const payload: PengajuanGuruDoc = {
+    email: key,
+    uid: params.uid,
+    nama,
+    sekolah,
+    status: "menunggu",
+    createdAt: now,
+    updatedAt: now,
+  };
+  await setDoc(doc(firestore, "pengajuanGuru", key), payload);
+  return payload;
+}
+
+export async function fetchAllPengajuanGuru(): Promise<PengajuanGuruDoc[]> {
+  const firestore = requireDb();
+  const snaps = await getDocs(collection(firestore, "pengajuanGuru"));
+  return snaps.docs
+    .map((s) => ({ email: s.id, ...(s.data() as Omit<PengajuanGuruDoc, "email">) }))
+    .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+}
+
+export async function fetchAllGuru(): Promise<GuruDoc[]> {
+  const firestore = requireDb();
+  const snaps = await getDocs(collection(firestore, "guru"));
+  return snaps.docs
+    .map((s) => ({ email: s.id, ...(s.data() as Omit<GuruDoc, "email">) }))
+    .sort((a, b) => a.email.localeCompare(b.email));
+}
+
+export async function approvePengajuanGuru(item: PengajuanGuruDoc): Promise<void> {
+  const firestore = requireDb();
+  const key = item.email.trim().toLowerCase();
+  const now = Date.now();
+  await Promise.all([
+    setDoc(
+      doc(firestore, "guru", key),
+      {
+        email: key,
+        nama: item.nama,
+        sekolah: item.sekolah,
+        active: true,
+        approvedAt: now,
+      },
+      { merge: true }
+    ),
+    updateDoc(doc(firestore, "pengajuanGuru", key), {
+      status: "disetujui",
+      updatedAt: now,
+    }),
+  ]);
+}
+
+export async function rejectPengajuanGuru(email: string): Promise<void> {
+  const firestore = requireDb();
+  const key = email.trim().toLowerCase();
+  await updateDoc(doc(firestore, "pengajuanGuru", key), {
+    status: "ditolak",
+    updatedAt: Date.now(),
+  });
+}
+
+export async function setGuruActive(email: string, active: boolean): Promise<void> {
+  const firestore = requireDb();
+  const key = email.trim().toLowerCase();
+  await updateDoc(doc(firestore, "guru", key), { active });
+}
+
 /* ==================== SISWA SYNC ==================== */
 
 export async function loadSiswaDoc(kodeKelas: string, uid: string): Promise<SiswaDoc | null> {
-  if (!isFirebaseConfigured || !db) return localLoadSiswaDoc(kodeKelas, uid);
-  const snap = await getDoc(doc(db, "kelas", kodeKelas, "siswa", uid));
+  const firestore = requireDb();
+  const snap = await getDoc(doc(firestore, "kelas", kodeKelas, "siswa", uid));
   if (!snap.exists()) return null;
   return { uid, ...(snap.data() as Omit<SiswaDoc, "uid">) };
 }
 
-/**
- * Mengunci nomor absen agar satu nomor absen tidak bisa dipakai dua akun berbeda
- * dalam kelas yang sama (dicek lewat transaksi + aturan keamanan Firestore).
- */
 export async function claimClassAndAbsen(
   kodeKelas: string,
   uid: string,
@@ -139,11 +231,7 @@ export async function claimClassAndAbsen(
   prevKode?: string,
   prevAbsen?: number
 ): Promise<void> {
-  if (!isFirebaseConfigured || !db) {
-    localClaimClassAndAbsen(kodeKelas, uid, absen, prevKode, prevAbsen);
-    return;
-  }
-  const firestore = db;
+  const firestore = requireDb();
   const absenKey = String(absen);
   const newClaimRef = doc(firestore, "kelas", kodeKelas, "absenTerpakai", absenKey);
   const userRef = doc(firestore, "users", uid);
@@ -171,10 +259,7 @@ export async function claimClassAndAbsen(
 }
 
 export async function saveSiswaDoc(kodeKelas: string, uid: string, absen: number, d: UserData): Promise<void> {
-  if (!isFirebaseConfigured || !db) {
-    localSaveSiswaDoc(kodeKelas, uid, absen, d);
-    return;
-  }
+  const firestore = requireDb();
   const payload: Omit<SiswaDoc, "uid"> = {
     nama: d.profile.name,
     absen,
@@ -185,9 +270,9 @@ export async function saveSiswaDoc(kodeKelas: string, uid: string, absen: number
     terakhirAktif: Date.now(),
   };
   await Promise.all([
-    setDoc(doc(db, "kelas", kodeKelas, "siswa", uid), payload, { merge: true }),
+    setDoc(doc(firestore, "kelas", kodeKelas, "siswa", uid), payload, { merge: true }),
     setDoc(
-      doc(db, "users", uid),
+      doc(firestore, "users", uid),
       {
         kodeKelas,
         absen,
@@ -202,8 +287,8 @@ export async function saveSiswaDoc(kodeKelas: string, uid: string, absen: number
 }
 
 export async function loadUserClassPointer(uid: string): Promise<UserPointerDoc | null> {
-  if (!isFirebaseConfigured || !db) return localLoadUserClassPointer(uid);
-  const snap = await getDoc(doc(db, "users", uid));
+  const firestore = requireDb();
+  const snap = await getDoc(doc(firestore, "users", uid));
   if (!snap.exists()) return null;
   const data = snap.data() as UserPointerDoc;
   return data.kodeKelas ? data : null;
@@ -214,16 +299,13 @@ export async function recordPercobaan(
   uid: string,
   entry: Omit<PercobaanDoc, "id">
 ): Promise<void> {
-  if (!isFirebaseConfigured || !db) {
-    localRecordPercobaan(kodeKelas, uid, entry);
-    return;
-  }
-  await addDoc(collection(db, "kelas", kodeKelas, "siswa", uid, "percobaan"), entry);
+  const firestore = requireDb();
+  await addDoc(collection(firestore, "kelas", kodeKelas, "siswa", uid, "percobaan"), entry);
 }
 
 export async function fetchKelasSettings(kodeKelas: string): Promise<KelasDoc | null> {
-  if (!isFirebaseConfigured || !db) return localFetchKelasSettings(kodeKelas);
-  const snap = await getDoc(doc(db, "kelas", kodeKelas));
+  const firestore = requireDb();
+  const snap = await getDoc(doc(firestore, "kelas", kodeKelas));
   if (!snap.exists()) return null;
   const raw = snap.data() as Omit<KelasDoc, "kodeKelas">;
   return {
@@ -234,8 +316,8 @@ export async function fetchKelasSettings(kodeKelas: string): Promise<KelasDoc | 
 }
 
 export async function fetchCatatanSiswa(kodeKelas: string, uid: string): Promise<CatatanDoc | null> {
-  if (!isFirebaseConfigured || !db) return localFetchCatatanSiswa(kodeKelas, uid);
-  const snap = await getDoc(doc(db, "kelas", kodeKelas, "catatan", uid));
+  const firestore = requireDb();
+  const snap = await getDoc(doc(firestore, "kelas", kodeKelas, "catatan", uid));
   if (!snap.exists()) return null;
   return { uid, ...(snap.data() as Omit<CatatanDoc, "uid">) };
 }
@@ -243,10 +325,8 @@ export async function fetchCatatanSiswa(kodeKelas: string, uid: string): Promise
 /* ==================== GURU OPERATIONS (TERBATAS KE MILIK GURU) ==================== */
 
 export async function fetchGuruKelas(guruId: string): Promise<KelasDoc[]> {
-  if (!isFirebaseConfigured || !db) {
-    return localFetchGuruKelas(guruId);
-  }
-  const q = query(collection(db, "kelas"), where("guruId", "==", guruId));
+  const firestore = requireDb();
+  const q = query(collection(firestore, "kelas"), where("guruId", "==", guruId));
   const snaps = await getDocs(q);
   return snaps.docs.map((s) => {
     const raw = s.data() as Omit<KelasDoc, "kodeKelas">;
@@ -264,16 +344,14 @@ export async function createKelas(
   kodeKelas: string,
   kkm = 70
 ): Promise<KelasDoc> {
-  if (!isFirebaseConfigured || !db) {
-    return localCreateKelas(guruId, nama, kodeKelas, kkm);
-  }
+  const firestore = requireDb();
   const cleanNama = nama.trim();
   if (cleanNama.length < 2) throw new Error("Nama kelas minimal 2 karakter.");
 
   const kode = (kodeKelas.trim() || generateClassCode()).toUpperCase().replace(/[^A-Z0-9_-]/g, "");
   if (!kode || kode.length < 4) throw new Error("Kode kelas minimal 4 karakter (huruf/angka).");
 
-  const ref = doc(db, "kelas", kode);
+  const ref = doc(firestore, "kelas", kode);
   const existing = await getDoc(ref);
   if (existing.exists()) throw new Error(`Kode kelas "${kode}" sudah dipakai.`);
 
@@ -290,64 +368,49 @@ export async function createKelas(
 }
 
 export async function updateKelasPengaturan(kodeKelas: string, pengaturan: PengaturanKelas): Promise<void> {
-  if (!isFirebaseConfigured || !db) {
-    localUpdateKelasPengaturan(kodeKelas, pengaturan);
-    return;
-  }
-  await updateDoc(doc(db, "kelas", kodeKelas), { pengaturan });
+  const firestore = requireDb();
+  await updateDoc(doc(firestore, "kelas", kodeKelas), { pengaturan });
 }
 
 export async function toggleArsipKelas(kodeKelas: string, arsip: boolean): Promise<void> {
-  if (!isFirebaseConfigured || !db) {
-    localToggleArsipKelas(kodeKelas, arsip);
-    return;
-  }
-  await updateDoc(doc(db, "kelas", kodeKelas), { arsip });
+  const firestore = requireDb();
+  await updateDoc(doc(firestore, "kelas", kodeKelas), { arsip });
 }
 
 export async function fetchSiswaByKelas(kodeKelas: string): Promise<SiswaDoc[]> {
-  if (!isFirebaseConfigured || !db) return localFetchSiswaByKelas(kodeKelas);
-  const snaps = await getDocs(collection(db, "kelas", kodeKelas, "siswa"));
+  const firestore = requireDb();
+  const snaps = await getDocs(collection(firestore, "kelas", kodeKelas, "siswa"));
   return snaps.docs
     .map((s) => ({ uid: s.id, ...(s.data() as Omit<SiswaDoc, "uid">) }))
     .sort((a, b) => a.absen - b.absen);
 }
 
 export async function removeSiswaFromKelas(kodeKelas: string, uid: string, absen?: number): Promise<void> {
-  if (!isFirebaseConfigured || !db) {
-    localRemoveSiswaFromKelas(kodeKelas, uid, absen);
-    return;
-  }
-  const tasks: Promise<void>[] = [deleteDoc(doc(db, "kelas", kodeKelas, "siswa", uid))];
+  const firestore = requireDb();
+  const tasks: Promise<void>[] = [deleteDoc(doc(firestore, "kelas", kodeKelas, "siswa", uid))];
   if (typeof absen === "number") {
-    tasks.push(deleteDoc(doc(db, "kelas", kodeKelas, "absenTerpakai", String(absen))));
+    tasks.push(deleteDoc(doc(firestore, "kelas", kodeKelas, "absenTerpakai", String(absen))));
   }
   await Promise.all(tasks);
 }
 
 export async function grantRemedialAttempt(kodeKelas: string, uid: string, kuisId: string, currentExtra = 0): Promise<void> {
-  if (!isFirebaseConfigured || !db) {
-    localGrantRemedialAttempt(kodeKelas, uid, kuisId, currentExtra);
-    return;
-  }
-  await updateDoc(doc(db, "kelas", kodeKelas, "siswa", uid), {
+  const firestore = requireDb();
+  await updateDoc(doc(firestore, "kelas", kodeKelas, "siswa", uid), {
     [`percobaanTambahan.${kuisId}`]: currentExtra + 1,
   });
 }
 
 export async function fetchPercobaanSiswa(kodeKelas: string, uid: string): Promise<PercobaanDoc[]> {
-  if (!isFirebaseConfigured || !db) return localFetchPercobaanSiswa(kodeKelas, uid);
-  const q = query(collection(db, "kelas", kodeKelas, "siswa", uid, "percobaan"), orderBy("waktu", "desc"));
+  const firestore = requireDb();
+  const q = query(collection(firestore, "kelas", kodeKelas, "siswa", uid, "percobaan"), orderBy("waktu", "desc"));
   const snaps = await getDocs(q);
   return snaps.docs.map((s) => ({ id: s.id, ...(s.data() as Omit<PercobaanDoc, "id">) }));
 }
 
 export async function saveCatatanGuru(kodeKelas: string, uid: string, guruId: string, teks: string): Promise<void> {
-  if (!isFirebaseConfigured || !db) {
-    localSaveCatatanGuru(kodeKelas, uid, guruId, teks);
-    return;
-  }
-  await setDoc(doc(db, "kelas", kodeKelas, "catatan", uid), {
+  const firestore = requireDb();
+  await setDoc(doc(firestore, "kelas", kodeKelas, "catatan", uid), {
     teks: teks.trim(),
     guruId,
     diperbarui: Date.now(),
@@ -355,16 +418,13 @@ export async function saveCatatanGuru(kodeKelas: string, uid: string, guruId: st
 }
 
 export async function fetchBankSoal(): Promise<SoalDoc[]> {
-  if (!isFirebaseConfigured || !db) return localFetchBankSoal();
-  const snaps = await getDocs(collection(db, "soal"));
+  const firestore = requireDb();
+  const snaps = await getDocs(collection(firestore, "soal"));
   return snaps.docs.map((s) => ({ id: s.id, ...(s.data() as Omit<SoalDoc, "id">) }));
 }
 
 export async function upsertSoalDoc(soal: SoalDoc): Promise<void> {
-  if (!isFirebaseConfigured || !db) {
-    localUpsertSoalDoc(soal);
-    return;
-  }
+  const firestore = requireDb();
   const { id, ...rest } = soal;
-  await setDoc(doc(db, "soal", id), rest, { merge: true });
+  await setDoc(doc(firestore, "soal", id), rest, { merge: true });
 }

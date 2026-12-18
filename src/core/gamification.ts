@@ -103,7 +103,17 @@ export function petStage(d: UserData): 0 | 1 | 2 | 3 {
   if (n >= 3) return 2;
   return 1;
 }
-export const STAGE_NAME = ["Lv 1 · Telur", "Lv 2 · Tahap Tumbuh 1", "Lv 3 · Tahap Tumbuh 2", "Lv 4 · Tahap Tumbuh 3"];
+export const STAGE_NAME = ["Lv 1 · Telur", "Lv 2 · Bayi", "Lv 3 · Remaja", "Lv 4 · Dewasa"];
+
+/** Bonus pasif Lv 4 (Dewasa): +10% Koin & XP di mini-game Pet. */
+export function applyPetStageBonus(stage: 0 | 1 | 2 | 3, xp: number, coins: number) {
+  if (stage < 3) return { xp, coins, bonus: false };
+  return {
+    xp: xp > 0 ? Math.ceil(xp * 1.1) : 0,
+    coins: coins > 0 ? Math.ceil(coins * 1.1) : 0,
+    bonus: true,
+  };
+}
 
 export function petMood(d: UserData): Mood {
   const { hunger, happy } = d.pet;
@@ -116,7 +126,7 @@ export function petMood(d: UserData): Mood {
 export function applyDecay(d: UserData, now = Date.now()): UserData {
   const mins = Math.max(0, (now - d.pet.lastTick) / 60000);
   if (mins < 0.5) return d;
-  const hunger = Math.max(15, d.pet.hunger - mins / 6);
+  const hunger = Math.max(20, d.pet.hunger - mins / 6);
   const happy = Math.max(20, d.pet.happy - mins / 10);
   return { ...d, pet: { ...d.pet, hunger: Math.min(hunger, d.pet.hunger), happy: Math.min(happy, d.pet.happy), lastTick: now } };
 }

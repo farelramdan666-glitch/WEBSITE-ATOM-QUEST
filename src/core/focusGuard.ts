@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 /**
  * Penjaga mode fokus untuk aktivitas Kuis, Game, dan Laboratorium (Poin 9).
@@ -30,6 +30,18 @@ export function setFocusGuard(active: boolean) {
 
 export function isFocusGuardActive(): boolean {
   return state.active;
+}
+
+/** Reaktif: true selama kuis berwaktu berjalan (dipakai pet pendamping agar diam). */
+export function useFocusGuardActive(): boolean {
+  return useSyncExternalStore(
+    (fn) => {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+    () => state.active,
+    () => false
+  );
 }
 
 export function interceptGo(targetPath: string, performGo: (p: string) => void): boolean {

@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { sfx } from "../core/audio";
 import { cn } from "../utils/cn";
 
 export interface SlidingTabItem<T extends string = string> {
@@ -91,7 +92,10 @@ export function SlidingTabs<T extends string>({
             aria-selected={isNav ? undefined : active}
             aria-current={isNav && active ? "page" : undefined}
             aria-label={it.ariaLabel}
-            onClick={() => onSelect(it.id)}
+            onClick={() => {
+              if (!isNav && it.id !== activeId) sfx("nav_switch");
+              onSelect(it.id);
+            }}
             className={cn("min-pill-item", fullWidth && "flex-1", active && "is-active", itemClassName)}
           >
             {it.label}

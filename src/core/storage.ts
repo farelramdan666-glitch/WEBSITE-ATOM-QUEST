@@ -68,6 +68,12 @@ export function clearUser() {
   remove(KEY);
 }
 
+/** Hapus semua akun & progres uji coba lokal (dipakai saat keluar di mode tanpa Firebase). */
+export function clearLocalTrialAccounts() {
+  remove(KEY);
+  remove(ACCOUNTS_KEY);
+}
+
 /* ---------- Penyimpanan Akun v2 (terpisah per UID Google / Demo) ---------- */
 
 export interface AccountsStoreV2 {

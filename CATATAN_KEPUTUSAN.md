@@ -55,3 +55,41 @@ Dokumen ini mencatat keputusan desain dan teknis yang diambil selama penyelarasa
 - **Cara Deploy & Menguji `firestore.rules`:**
   1. **Deploy via Firebase CLI:** jalankan `firebase login`, pastikan `firebase.json` menunjuk ke `firestore.rules`, lalu jalankan `firebase deploy --only firestore:rules` *(atau salin isi berkas `firestore.rules` ke Firebase Console → Firestore Database → Rules → Publish)*.
   2. **Uji otomatis dengan Emulator:** instal Firebase CLI + Java 11+, lalu jalankan `firebase emulators:exec --only firestore "node tests/firestore-rules.test.mjs"` untuk menguji skenario aturan keamanan (`tests/firestore-rules.test.mjs`).
+
+
+---
+
+## Pet: Halaman Pet & Pendamping (Tahap A)
+
+**Gaya.** Halaman Pet dan pendamping memakai gaya datar (kelas `.pet-btn`, `.pet-surface`, `.pet-bubble` di `src/styles/pet.css`): bayangan lembut, tanpa sisi bawah tebal, tanpa kilau glossy. Ini sesuai rancangan Pet, tetapi berbeda dari gaya "Soft 3D" yang dipakai halaman lain. Gaya global tidak diubah. Bila ingin seragam, ganti `.pet-btn` dengan tombol global.
+
+**Pet tidak menghukum.**
+- Batas bawah Kenyang dan Senang dinaikkan menjadi 20% (`applyDecay` di `gamification.ts`; `play` di `petActions.ts`). Penurunan tetap lambat (Kenyang -1% per 6 menit, Senang -1% per 10 menit).
+- Pet lapar atau kurang senang hanya tampak lesu: lebih pudar, gerak lebih lambat, sedikit miring. Tidak ada efek ke nilai atau progres.
+- Titik merah "butuh perhatian" pada pendamping dihapus.
+
+**Pendamping (`FloatingPet.tsx`).**
+- Ukuran: laptop 108 px, HP 80 px. Mode kecil: 60 px dan 52 px.
+- Titik tempel (snap): 4 sudut (`br`, `bl`, `tl`, `tr`). Seret lalu lepas, pet menempel ke sudut terdekat. Sudut dasar HP berjarak 88 px dari bawah (di atas tab bawah). Sudut atas berjarak 76 px dari atas (di bawah navbar). Alternatif tanpa seret: menu "Pindah sudut".
+- Preferensi (sudut, sembunyi, kecil, Pet diam, terakhir aktif) disimpan per perangkat di `localStorage` kunci `atomquest.pet.companion.v1`.
+- Satu tombol kecil "..." membuka menu: Pindah sudut, Kecilkan/Besarkan, Pet diam, Sembunyikan. Bila disembunyikan, tersisa satu tombol telapak kecil untuk menampilkan lagi.
+- Pendamping tersembunyi otomatis di `/home` (pet hero sudah ada di sana), di `/pet`, dan saat ada modal (`[aria-modal="true"]`).
+- Di `/lab/*` dan `/game/*`: pendamping tidak tampil saat aktivitas berjalan. Ia muncul sebentar hanya saat ada reaksi (eksperimen berhasil, game selesai), lalu hilang bersama balonnya.
+- Di Kuis berwaktu (`useFocusGuardActive`): pet kecil, diam, tanpa balon dan tanpa tombol, tidak bisa diketuk (`inert`). Kejadian yang masuk menunggu di antrian dan tampil setelah hasil keluar.
+
+**Aturan balon.**
+- Jeda minimal: 3 detik untuk balon karena ketukan, 4 detik untuk balon kejadian.
+- Balon hilang otomatis setelah 3,6 detik dan bisa ditutup dengan ketukan.
+- Kejadian yang datang beruntun (dalam 1,2 detik) digabung: hanya yang paling penting tampil. Antrian maksimal 3 dan kejadian lebih tua dari 20 detik dibuang.
+- Di halaman materi (bertahap), hanya kejadian penting yang tampil (tahap baru pertama kali dicapai, materi selesai, dll.).
+- Mengantuk: setelah 90 detik tanpa aktivitas, pose tidur. Balon "Zzz" tidak muncul di Materi bertahap dan Kuis.
+- "Kembali setelah lama": lebih dari 6 jam sejak terakhir aktif.
+- "Pet diam": tidak ada balon, antrian dikosongkan, gerak spontan mati. Ketukan tetap memberi pantulan kecil.
+
+**Kejadian yang diteruskan ke pet** (`emitPetEvent` di `core/petBus.ts`): kuis lulus/belum lulus (`Kuis.tsx`), game selesai (`games/common.tsx`), eksperimen berhasil (`labs/Experiment.tsx`), pindah tahap materi pertama kali (`Materi.tsx`). Diamati dari data: materi selesai, materi baru terbuka, naik level, menetas, koin bertambah. Logika materi, kuis, lab, dan game tidak diubah, hanya ditambah satu pemanggilan emit.
+
+**Pose.** Slot pose: `src/assets/pet-pose/{rubah|kelinci|kucing|pinguin}-{idle|senang|mikir|makan|tidur}.png|webp`. Pose yang berkasnya belum ada memakai gambar dasar dengan gerak CSS dan ikon di atas kepala. Aset baru cukup dimasukkan ke folder tanpa mengubah kode (lihat `README.md` di folder itu). Tidak ada gambar yang dikarang.
+
+**Tahap A belum mencakup.** Tombol "Bermain" di halaman Pet masih perilaku lama (langsung +12 Senang). Akan diganti membuka mini-game "Tangkap Partikel" di Tahap B.
+
+**Bentrok konsep (diputuskan, bisa diubah).** Rancangan meminta pendamping lebih menonjol di Beranda. Beranda sudah punya pet besar di hero, jadi pendamping disembunyikan di sana agar tidak ada dua pet. Reaksi "kembali setelah lama" tidak tampil bila siswa mendarat di Beranda.

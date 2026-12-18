@@ -8,6 +8,9 @@ import { KKM, REWARD, materiDone, shuffle } from "../core/gamification";
 import { go } from "../core/router";
 import { useApp, useUser } from "../core/store";
 import { setFocusGuard } from "../core/focusGuard";
+import { emitPetEvent, setActiveQuizContext } from "../core/petBus";
+import { sfx } from "../core/audio";
+import { getQuizConceptHint } from "../data/petUcapan";
 import { fetchPercobaanSiswa } from "../firebase/firestore";
 import type { Soal } from "../core/types";
 import { cn } from "../utils/cn";
@@ -150,11 +153,29 @@ export function KuisRun({ id }: { id: string }) {
     }
   }, [session?.mode, session?.kodeKelas, session?.uid, id, maxAllowed]);
 
+  const streakRef = useRef(0);
+  const quizSessionRef = useRef(`${id}-${Date.now()}`);
+
   // Mode fokus (Poin 9): aktif selama fase play dan belum mencapai limit
   useEffect(() => {
     setFocusGuard(phase === "play" && !limitReached);
     return () => setFocusGuard(false);
   }, [phase, limitReached]);
+
+  // Publikasikan konteks soal aktif untuk fitur Hint Kuis di FloatingPet (Lv 3+)
+  useEffect(() => {
+    if (phase === "play" && !limitReached && set[qi]) {
+      setActiveQuizContext({
+        sessionId: quizSessionRef.current,
+        soalId: set[qi].id,
+        materi: set[qi].materi,
+        hint: getQuizConceptHint(set[qi].materi, qi),
+      });
+    } else {
+      setActiveQuizContext(null);
+    }
+    return () => setActiveQuizContext(null);
+  }, [phase, limitReached, set, qi]);
 
   // Timer berbasis selisih timestamp (tetap akurat meski tab sempat idle)
   useEffect(() => {
@@ -194,11 +215,15 @@ export function KuisRun({ id }: { id: string }) {
     }
     setRes({ score, lulus, first });
     setPhase("result");
+    if (lulus) sfx("quiz_finish");
+    emitPetEvent(lulus ? "kuis_lulus" : "kuis_belum");
   };
 
   const restart = () => {
     clearAutoNext();
     advancingRef.current = false;
+    streakRef.current = 0;
+    quizSessionRef.current = `${id}-${Date.now()}`;
     const nextSet = makeSet();
     setSet(nextSet);
     setQi(0);
@@ -261,6 +286,13 @@ export function KuisRun({ id }: { id: string }) {
             onResult={(ok, userAnswer = "", keyAnswer = "", expiredNow = false) => {
               setAnswered(true);
               advancingRef.current = false;
+              if (ok) {
+                streakRef.current += 1;
+                emitPetEvent(streakRef.current >= 2 ? "kuis_streak" : "kuis_benar");
+              } else {
+                streakRef.current = 0;
+                emitPetEvent("kuis_salah");
+              }
               const nextAns: Ans[] = [
                 ...ansRef.current,
                 {

@@ -75,12 +75,12 @@ export function Game1() {
       const [a, b] = next.map((id) => deck.find((x) => x.id === id)!);
       window.setTimeout(() => {
         if (a.pair === b.pair) {
-          sfx("correct");
+          sfx("pet_catch", { combo: matched.length });
           const m = [...matched, a.id, b.id];
           setMatched(m);
           if (m.length === deck.length) end(PAIRS.length, time, miss);
         } else {
-          sfx("wrong");
+          sfx("pet_miss");
           setMiss((x) => x + 1);
         }
         openRef.current = [];

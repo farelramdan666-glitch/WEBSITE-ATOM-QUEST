@@ -1,14 +1,14 @@
 import { useState } from "react";
 import { ArrowLeft, Check, Coins, Lock, Play, Settings, UserRound, Volume2, Target as TargetIcon, Circle } from "lucide-react";
-import { AppShell, Button, ConfirmModal, Modal, ProgressBar, SectionCard } from "../components/ui";
+import { AppShell, Button, Modal, ProgressBar, SectionCard } from "../components/ui";
 import { Researcher } from "../components/art/Characters";
 import { go } from "../core/router";
+import { sfx } from "../core/audio";
 import { useApp, useUser } from "../core/store";
 import { cleanName, levelProgress, materiDone, REWARD } from "../core/gamification";
 import { LENCANA } from "../data/lencana";
 import { TUJUAN } from "../data/tujuan";
 import { MATERI } from "../data/materi";
-import type { Character } from "../core/types";
 import { cn } from "../utils/cn";
 
 export function PetunjukContent() {
@@ -164,22 +164,18 @@ export function TujuanPage() {
 
 export function ProfilPage() {
   const d = useUser();
-  const { account, update, resetAll, logoutStudent, notify, settings, setSettings, catatanGuru, gamifikasiOn } = useApp();
+  const { account, update, logoutStudent, notify, catatanGuru, gamifikasiOn } = useApp();
   const lp = levelProgress(d.stats.xp);
   const [edit, setEdit] = useState(false);
   const [name, setName] = useState(d.profile.name);
-  const [ch, setCh] = useState<Character>(d.profile.character);
-  const [reset, setReset] = useState(false);
-  const [teamEdit, setTeamEdit] = useState(false);
-  const [tim, setTim] = useState(settings.tim);
-  const [dosen, setDosen] = useState(settings.dosen);
   const labDone = Object.values(d.progress.lab).filter(Boolean).length;
 
   const save = () => {
     const n = cleanName(name);
     if (!n) return notify("bad", "Nama tidak boleh kosong.");
-    update((x) => ({ ...x, profile: { ...x.profile, name: n, character: ch } }));
-    notify("ok", "Profil diperbarui!");
+    update((x) => ({ ...x, profile: { ...x.profile, name: n } }));
+    sfx("name_saved");
+    notify("ok", "Nama berhasil diperbarui!");
     setEdit(false);
   };
 
@@ -216,11 +212,8 @@ export function ProfilPage() {
                 </>
               )}
               <div className="flex flex-wrap justify-center gap-2 pt-1 sm:justify-start">
-                <Button size="sm" onClick={() => { setName(d.profile.name); setCh(d.profile.character); setEdit(true); }}>
-                  Ganti nama/karakter
-                </Button>
-                <Button size="sm" variant="secondary" onClick={() => go("/kode-kelas?ganti=1")}>
-                  Ganti kelas
+                <Button size="sm" onClick={() => { setName(d.profile.name); setEdit(true); }}>
+                  Ganti nama
                 </Button>
                 <Button
                   size="sm"
@@ -231,9 +224,6 @@ export function ProfilPage() {
                   }}
                 >
                   Keluar akun
-                </Button>
-                <Button size="sm" variant="danger" onClick={() => setReset(true)}>
-                  Reset progres
                 </Button>
               </div>
             </div>
@@ -306,75 +296,23 @@ export function ProfilPage() {
         <SectionCard title="Tentang">
           <div className="prose-atom">
             <p>
-              <strong>Atom Quest: Petualangan Struktur Atom</strong> adalah media pembelajaran interaktif Kimia kelas X (Fase E) berbasis web dengan pendekatan game-based learning, simulasi, dan virtual pet.
+              <strong>ATOM QUEST: Petualangan Struktur Atom</strong> (v2.1.0) adalah media pembelajaran interaktif Kimia Kelas X (Fase E) untuk SMAN 1 Maospati, dikembangkan oleh mahasiswa S1 Teknologi Pendidikan, FIP UNESA pada Mata Kuliah Pengembangan Multimedia Interaktif.
             </p>
-            <p>
-              <strong>Tim pengembang:</strong> Kelompok Multimedia Interaktif, S1 Teknologi Pendidikan, Universitas Negeri Surabaya (UNESA).
-            </p>
-            <p>
-              <strong>Anggota:</strong> {settings.tim || <em>belum diisi</em>}
-            </p>
-            <p>
-              <strong>Dosen pengampu:</strong> {settings.dosen || <em>belum diisi</em>}
-            </p>
-            <p>
-              <strong>Referensi:</strong>
-            </p>
-            <ul>
-              <li>Kemendikbudristek. Buku Kimia SMA/MA Kelas X (Kurikulum Merdeka, Fase E).</li>
-              <li>Chang, R. &amp; Goldsby, K. A. Chemistry. McGraw-Hill Education.</li>
-              <li>Silberberg, M. S. Chemistry: The Molecular Nature of Matter and Change. McGraw-Hill.</li>
-              <li>IUPAC. Periodic Table of the Elements dan Standard Atomic Weights.</li>
-            </ul>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="secondary" onClick={() => { setTim(settings.tim); setDosen(settings.dosen); setTeamEdit(true); }}>
-              Isi/ubah nama tim dan dosen
-            </Button>
             <Button size="sm" variant="secondary" onClick={() => go("/pengembang")}>
-              Halaman Pengembang Website
+              Buka Halaman Tentang
             </Button>
           </div>
         </SectionCard>
       </div>
 
-      <Modal open={edit} onClose={() => setEdit(false)} title="Ganti nama / karakter" actions={<><Button variant="secondary" onClick={() => setEdit(false)}>Batal</Button><Button variant="gold" onClick={save}>Simpan</Button></>}>
+      <Modal open={edit} onClose={() => setEdit(false)} title="Ganti nama" actions={<><Button variant="secondary" onClick={() => setEdit(false)}>Batal</Button><Button variant="gold" onClick={save}>Simpan</Button></>}>
         <label className="block font-display font-bold">
           Nama (maks. 20 karakter)
           <input className="input mt-1" value={name} maxLength={20} onChange={(e) => setName(e.target.value)} />
         </label>
-        <div className="mt-3 grid grid-cols-2 gap-3">
-          {(["boy", "girl"] as Character[]).map((c) => (
-            <button key={c} aria-pressed={ch === c} onClick={() => setCh(c)} className={cn("panel flex flex-col items-center p-2", ch === c && "bg-gold ring-4 ring-gold/50")}>
-              <Researcher kind={c} className="h-28" />
-              <span className="font-display font-bold">{c === "boy" ? "Cowok" : "Cewek"}</span>
-            </button>
-          ))}
-        </div>
       </Modal>
-
-      <Modal
-        open={teamEdit}
-        onClose={() => setTeamEdit(false)}
-        title="Tim pengembang"
-        actions={
-          <>
-            <Button variant="secondary" onClick={() => setTeamEdit(false)}>Batal</Button>
-            <Button variant="gold" onClick={() => { setSettings({ tim: tim.trim().slice(0, 400), dosen: dosen.trim().slice(0, 120) }); setTeamEdit(false); notify("ok", "Tersimpan di peramban ini."); }}>Simpan</Button>
-          </>
-        }
-      >
-        <label className="block font-display font-bold">
-          Nama anggota (pisahkan dengan koma)
-          <textarea className="mt-1 min-h-24 w-full rounded-2xl border-4 border-navy p-3 font-semibold" value={tim} onChange={(e) => setTim(e.target.value)} />
-        </label>
-        <label className="mt-3 block font-display font-bold">
-          Dosen pengampu
-          <input className="input mt-1" value={dosen} onChange={(e) => setDosen(e.target.value)} />
-        </label>
-      </Modal>
-
-      <ConfirmModal open={reset} danger title="Reset progres?" text="Semua XP, koin, progres materi, kuis, dan pet akan dihapus. Kamu akan mulai dari awal. Tindakan ini tidak dapat dibatalkan." yes="Ya, reset" no="Batal" onNo={() => setReset(false)} onYes={() => { resetAll(); go("/kode-kelas"); }} />
     </AppShell>
   );
 }

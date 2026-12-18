@@ -20,10 +20,9 @@ import { Mascot } from "../components/art/Mascot";
 import { Pet } from "../components/art/Pets";
 import { Button, MuteButton, ThemeToggleButton } from "../components/ui";
 import { Reveal } from "../components/Reveal";
-import { currentPath, go } from "../core/router";
+import { go } from "../core/router";
 import { sfx, startBgm } from "../core/audio";
 import { useApp } from "../core/store";
-import { isFirebaseConfigured } from "../firebase/client";
 import { verifyClassCode } from "../firebase/auth";
 import type { KelasDoc } from "../firebase/firestore";
 import { MATERI } from "../data/materi";
@@ -115,7 +114,8 @@ export function PublicHomePage() {
     try {
       const next = await loginStudentWithGoogle();
       if (next === "redirect") return;
-      notify("ok", isFirebaseConfigured ? "Login Google berhasil." : "Masuk sebagai Siswa.");
+      sfx("login_success");
+      notify("ok", "Login Google berhasil.");
       go(stageToRoute(next));
     } catch (e: unknown) {
       const msg = (e as Error)?.message || "Gagal login. Coba lagi.";
@@ -140,10 +140,14 @@ export function PublicHomePage() {
     try {
       const status = await loginTeacherWithGoogle();
       if (status === "redirect") return;
+      if (status === "pending") {
+        go("/guru/masuk");
+        return;
+      }
       notify("ok", "Selamat datang di Mode Guru.");
       go("/guru");
     } catch (e: unknown) {
-      const msg = (e as Error)?.message || "Akun Google ini belum terdaftar sebagai guru.";
+      const msg = (e as Error)?.message || "Gagal login dengan Google.";
       setErr(msg);
       notify("bad", msg);
     } finally {
@@ -385,9 +389,8 @@ export function PublicHomePage() {
 /* ==================== 2. KODE KELAS & NOMOR ABSEN (/kode-kelas) ==================== */
 export function KelasCodePage() {
   const { account, legacyCandidate, completeClassStep, linkLegacyProgress, dismissLegacyPrompt, logoutStudent, notify } = useApp();
-  const isChangeClass = currentPath().includes("ganti=1");
 
-  const [kodeInput, setKodeInput] = useState(account?.kodeKelas || (!isFirebaseConfigured && !isChangeClass ? "XIPA-1" : ""));
+  const [kodeInput, setKodeInput] = useState(account?.kodeKelas || "");
   const [verifiedKelas, setVerifiedKelas] = useState<KelasDoc | null>(null);
   const [absenInput, setAbsenInput] = useState(account?.absen ? String(account.absen) : "");
   const [errKode, setErrKode] = useState("");
@@ -442,7 +445,7 @@ export function KelasCodePage() {
         sfx("wrong");
         return;
       }
-      sfx("correct");
+      sfx("login_success");
       setFailCount(0);
       setVerifiedKelas(res.kelas);
       notify("ok", `Kelas ${res.kelas.nama} ditemukan.`);
@@ -464,12 +467,7 @@ export function KelasCodePage() {
     try {
       const nextStage = await completeClassStep(verifiedKelas.kodeKelas, absenNum, verifiedKelas);
       sfx("click");
-      if (isChangeClass && nextStage === "siap") {
-        notify("ok", `Kelas diperbarui: ${verifiedKelas.kodeKelas} (Absen ${absenNum}).`);
-        go("/profil");
-      } else {
-        go(stageToRoute(nextStage));
-      }
+      go(stageToRoute(nextStage));
     } catch (error: unknown) {
       const msg = (error as Error)?.message || "Gagal menyimpan nomor absen.";
       setErrAbsen(msg);
@@ -483,7 +481,7 @@ export function KelasCodePage() {
     <div className="relative flex min-h-dvh flex-col items-center justify-center px-4 py-8">
       <MinimalAtomicBg variant="home" />
       <div className="relative z-10 w-full max-w-md space-y-4">
-        {!isChangeClass && <StepPill step={2} />}
+        <StepPill step={2} />
 
         <div className="min-card p-6 sm:p-7">
           {/* Info akun Google aktif */}
@@ -509,9 +507,8 @@ export function KelasCodePage() {
             </button>
           </div>
 
-          <h1 className="font-display text-2xl font-bold text-[var(--min-text)]">
-            {isChangeClass ? "Ganti Kelas & Absen" : "Data Kelas Siswa"}
-          </h1>
+          <h1 className="font-display text-2xl font-bold text-[var(--min-text)]">Data Kelas Siswa</h1>
+          <p className="mt-1 text-xs font-semibold text-[var(--min-muted)]">Belum punya kode kelas? Minta kode kelas ke gurumu.</p>
 
           {/* Langkah 1: Kode Kelas */}
           <form onSubmit={handleVerifyKode} className="mt-4 space-y-3">
@@ -603,16 +600,9 @@ export function KelasCodePage() {
                 )}
               </div>
 
-              <div className="flex items-center justify-between gap-2 pt-1">
-                {isChangeClass ? (
-                  <Button type="button" variant="secondary" onClick={() => go("/profil")}>
-                    Batal
-                  </Button>
-                ) : (
-                  <span />
-                )}
+              <div className="flex items-center justify-end gap-2 pt-1">
                 <button type="submit" disabled={!absenValid || busySave} className="min-btn min-btn-primary w-full sm:w-auto">
-                  {busySave ? "Menyimpan..." : isChangeClass ? "Simpan" : "Lanjutkan"}
+                  {busySave ? "Menyimpan..." : "Lanjutkan"}
                 </button>
               </div>
             </form>

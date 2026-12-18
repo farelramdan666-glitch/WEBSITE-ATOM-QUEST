@@ -28,7 +28,7 @@ export function usePetActions() {
         feedCount: x.pet.feedCount + 1,
       },
     }));
-    sfx("correct");
+    sfx("pet_feed");
     triggerPetReact("correct");
     notify("ok", `${d.pet.name} makan ${it.nama}. Nyam!`);
     return true;
@@ -87,7 +87,7 @@ export function usePetActions() {
       pet: {
         ...x.pet,
         happy: clamp(x.pet.happy + 12),
-        hunger: clamp(x.pet.hunger - 4, 10),
+        hunger: clamp(x.pet.hunger - 4, 20),
         playCount: x.pet.playCount + 1,
       },
     }));
@@ -100,7 +100,7 @@ export function usePetActions() {
     const n = cleanName(rawName, 16);
     if (!n) return false;
     update((x) => ({ ...x, pet: { ...x.pet, name: n } }));
-    sfx("click");
+    sfx("name_saved");
     notify("ok", `Nama pet diganti jadi ${n}.`);
     return true;
   };
@@ -131,35 +131,55 @@ export function usePetActions() {
     sfx("click");
   };
 
+  const elusCooldownRef = { last: 0 };
+
   const petTap = (): { ok: boolean; deltaHappy: number; message: string } => {
     if (stage === 0) {
-      update((x) => ({
-        ...x,
-        pet: { ...x.pet, happy: clamp(x.pet.happy + 3) },
-      }));
       sfx("click");
-      triggerPetReact("correct");
       return {
         ok: true,
-        deltaHappy: 3,
-        message: "Telur menghangat & bergoyang! Selesaikan Materi 1 agar segera menetas.",
+        deltaHappy: 0,
+        message: "Telur bergoyang hangat! Selesaikan Materi 1.",
       };
     }
-    const delta = d.pet.happy >= 98 ? 0 : 4;
+    sfx("click");
+    triggerPetReact("correct");
+    return {
+      ok: true,
+      deltaHappy: 0,
+      message: `${d.pet.name} menyapamu!`,
+    };
+  };
+
+  /** Long press (~1 detik): elus pet -> +5 Senang dengan cooldown singkat (15 detik). */
+  const petElus = (lastElusAt: number): { deltaHappy: number; cooled: boolean } => {
+    if (stage === 0) return { deltaHappy: 0, cooled: false };
+    const now = Date.now();
+    const cooled = now - lastElusAt >= 15000;
+    const delta = cooled && d.pet.happy < 100 ? Math.min(5, 100 - Math.round(d.pet.happy)) : 0;
     if (delta > 0) {
       update((x) => ({
         ...x,
-        pet: { ...x.pet, happy: clamp(x.pet.happy + delta) },
+        pet: { ...x.pet, happy: clamp(x.pet.happy + 5) },
       }));
     }
     sfx("correct");
     triggerPetReact("correct");
-    return {
-      ok: true,
-      deltaHappy: delta,
-      message: delta > 0 ? `${d.pet.name} senang sekali dielus!` : `${d.pet.name} sudah sangat ceria hari ini!`,
-    };
+    return { deltaHappy: delta, cooled };
   };
 
-  return { feed, quickFeed, play, petTap, renamePet, buy, equip };
+  /** Bayar 5 koin untuk Hint Kuis tambahan (setelah 1x gratis per sesi terpakai). */
+  const spendHintCoins = (): boolean => {
+    if (d.stats.coins < 5) {
+      sfx("wrong");
+      notify("info", "Koin belum cukup (perlu 5 koin untuk Hint).");
+      return false;
+    }
+    update((x) => ({ ...x, stats: { ...x.stats, coins: x.stats.coins - 5 } }));
+    sfx("buy");
+    return true;
+  };
+
+  void elusCooldownRef;
+  return { feed, quickFeed, play, petTap, petElus, spendHintCoins, renamePet, buy, equip };
 }

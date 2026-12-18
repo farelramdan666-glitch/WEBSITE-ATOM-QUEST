@@ -68,7 +68,7 @@ export function QuestionView({
     setAnswered(true);
     setCorrect(ok);
     setMsg(expiredNow ? "Waktu habis." : ok ? pick(BENAR) : pick(SALAH));
-    sfx(ok ? "correct" : "wrong");
+    sfx(ok ? "quiz_correct" : "quiz_wrong");
     triggerPetReact(ok ? "correct" : "wrong");
     onResult(ok, expiredNow ? "(Waktu habis)" : userAns, getKeyText(), expiredNow);
   };

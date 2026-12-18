@@ -30,20 +30,29 @@ import { GoogleLogoSvg } from "./Intro";
 import { isFirebaseConfigured } from "../firebase/client";
 import { generateClassCode } from "../firebase/classCode";
 import {
+  approvePengajuanGuru,
   createKelas,
   DEFAULT_PENGATURAN,
+  fetchAllGuru,
+  fetchAllPengajuanGuru,
   fetchBankSoal,
   fetchCatatanSiswa,
   fetchGuruKelas,
+  fetchMyPengajuanGuru,
   fetchPercobaanSiswa,
   fetchSiswaByKelas,
   grantRemedialAttempt,
+  rejectPengajuanGuru,
   removeSiswaFromKelas,
   saveCatatanGuru,
+  setGuruActive,
+  submitPengajuanGuru,
   toggleArsipKelas,
   updateKelasPengaturan,
   upsertSoalDoc,
+  type GuruDoc,
   type KelasDoc,
+  type PengajuanGuruDoc,
   type PengaturanKelas,
   type PercobaanDoc,
   type SiswaDoc,
@@ -52,9 +61,14 @@ import {
 import { cn } from "../utils/cn";
 
 export function GuruLoginPage() {
-  const { guru, guruRejectedMsg, clearGuruRejectedMsg, loginTeacherWithGoogle, notify } = useApp();
+  const { guru, pendingGuruAuth, guruRejectedMsg, clearGuruRejectedMsg, loginTeacherWithGoogle, logoutAll, notify } = useApp();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [pengajuan, setPengajuan] = useState<PengajuanGuruDoc | null>(null);
+  const [loadingPengajuan, setLoadingPengajuan] = useState(false);
+  const [nama, setNama] = useState("");
+  const [sekolah, setSekolah] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     if (guru) go("/guru");
@@ -66,6 +80,19 @@ export function GuruLoginPage() {
     }
   }, [guruRejectedMsg]);
 
+  useEffect(() => {
+    if (!pendingGuruAuth) {
+      setPengajuan(null);
+      return;
+    }
+    setNama(pendingGuruAuth.displayName || "");
+    setLoadingPengajuan(true);
+    fetchMyPengajuanGuru(pendingGuruAuth.email)
+      .then((doc) => setPengajuan(doc))
+      .catch(() => setPengajuan(null))
+      .finally(() => setLoadingPengajuan(false));
+  }, [pendingGuruAuth]);
+
   const handleLogin = async () => {
     if (busy) return;
     clearGuruRejectedMsg();
@@ -74,14 +101,39 @@ export function GuruLoginPage() {
     try {
       const status = await loginTeacherWithGoogle();
       if (status === "redirect") return;
-      notify("ok", "Login guru berhasil.");
-      go("/guru");
+      if (status === "ok") {
+        notify("ok", "Login guru berhasil.");
+        go("/guru");
+      }
     } catch (error: unknown) {
-      const msg = (error as Error)?.message || "Akun Google ini belum terdaftar sebagai guru.";
+      const msg = (error as Error)?.message || "Gagal login dengan Google.";
       setErr(msg);
       notify("bad", msg);
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleSubmitPengajuan = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pendingGuruAuth || submitting) return;
+    setErr("");
+    setSubmitting(true);
+    try {
+      const saved = await submitPengajuanGuru({
+        email: pendingGuruAuth.email,
+        uid: pendingGuruAuth.uid,
+        nama,
+        sekolah,
+      });
+      setPengajuan(saved);
+      notify("ok", "Pengajuan guru berhasil dikirim.");
+    } catch (error: unknown) {
+      const msg = (error as Error)?.message || "Gagal mengirim pengajuan.";
+      setErr(msg);
+      notify("bad", msg);
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -101,41 +153,114 @@ export function GuruLoginPage() {
         <div className="flex items-center gap-3.5">
           <Mascot className="size-14 shrink-0" />
           <div>
-            <h1 className="font-display text-2xl font-bold text-[var(--min-text)]">Masuk Mode Guru</h1>
+            <h1 className="font-display text-2xl font-bold text-[var(--min-text)]">
+              {pendingGuruAuth ? "Pengajuan Akses Guru" : "Masuk Mode Guru"}
+            </h1>
             <p className="text-xs font-semibold text-[var(--min-muted)]">
-              {isFirebaseConfigured
-                ? "Gunakan akun Google yang terdaftar di daftar guru."
-                : "Masuk langsung untuk mengatur kelas & soal secara lokal."}
+              {pendingGuruAuth
+                ? pendingGuruAuth.email
+                : "Gunakan akun Google untuk masuk atau mengajukan akses guru."}
             </p>
           </div>
         </div>
 
-        {err && (
-          <div role="alert" className="space-y-2 rounded-xl bg-[var(--bg-danger-soft)] p-3 text-xs font-bold text-[var(--text-danger-soft)]">
-            <p>{err}</p>
-            <button type="button" onClick={() => go("/")} className="underline">
-              Kembali ke pilihan awal
-            </button>
+        {!isFirebaseConfigured && (
+          <div role="alert" className="rounded-xl bg-[var(--bg-warn-soft)] p-3 text-xs font-bold text-[var(--text-warn-soft)]">
+            Firebase belum dikonfigurasi. Lengkapi berkas <code>.env</code> untuk mengaktifkan login Google.
           </div>
         )}
 
-        <button
-          type="button"
-          onClick={handleLogin}
-          disabled={busy}
-          className="min-btn min-btn-secondary w-full !justify-center"
-        >
-          <GoogleLogoSvg className="size-5 shrink-0" />
-          <span>{busy ? "Memeriksa akun..." : isFirebaseConfigured ? "Masuk dengan Google" : "Masuk ke Mode Guru"}</span>
-        </button>
+        {err && (
+          <div role="alert" className="rounded-xl bg-[var(--bg-danger-soft)] p-3 text-xs font-bold text-[var(--text-danger-soft)]">
+            {err}
+          </div>
+        )}
+
+        {!pendingGuruAuth ? (
+          <button
+            type="button"
+            onClick={handleLogin}
+            disabled={busy || !isFirebaseConfigured}
+            className="min-btn min-btn-secondary w-full !justify-center disabled:opacity-50"
+          >
+            <GoogleLogoSvg className="size-5 shrink-0" />
+            <span>{busy ? "Memeriksa akun..." : "Masuk dengan Google"}</span>
+          </button>
+        ) : loadingPengajuan ? (
+          <p className="text-center text-sm font-semibold text-[var(--min-muted)]">Memeriksa status pengajuan...</p>
+        ) : pengajuan?.status === "menunggu" ? (
+          <div className="space-y-4">
+            <div className="rounded-2xl border border-[var(--min-border)] bg-[var(--min-surface-alt)] p-4 text-sm">
+              <p className="font-display text-base font-bold text-[var(--min-text)]">Menunggu persetujuan</p>
+              <p className="mt-1 text-xs font-semibold text-[var(--min-muted)]">
+                Pengajuan atas nama <strong>{pengajuan.nama}</strong> ({pengajuan.sekolah}) sedang menunggu persetujuan admin.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={async () => {
+                await logoutAll();
+                go("/");
+              }}
+              className="min-btn min-btn-secondary w-full !justify-center"
+            >
+              <LogOut className="size-4" /> Keluar
+            </button>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmitPengajuan} className="space-y-3.5">
+            {pengajuan?.status === "ditolak" && (
+              <div role="alert" className="rounded-xl bg-[var(--bg-danger-soft)] p-3 text-xs font-bold text-[var(--text-danger-soft)]">
+                Pengajuan sebelumnya ditolak. Silakan perbarui data lalu ajukan kembali.
+              </div>
+            )}
+            <label className="block space-y-1">
+              <span className="font-display text-sm font-bold text-[var(--min-text)]">Nama Lengkap</span>
+              <input
+                required
+                value={nama}
+                onChange={(e) => setNama(e.target.value)}
+                maxLength={80}
+                placeholder="Nama guru"
+                className="min-input"
+              />
+            </label>
+            <label className="block space-y-1">
+              <span className="font-display text-sm font-bold text-[var(--min-text)]">Sekolah</span>
+              <input
+                required
+                value={sekolah}
+                onChange={(e) => setSekolah(e.target.value)}
+                maxLength={100}
+                placeholder="Contoh: SMAN 1 Maospati"
+                className="min-input"
+              />
+            </label>
+            <div className="flex gap-2 pt-1">
+              <button type="submit" disabled={submitting} className="min-btn min-btn-primary flex-1 !justify-center">
+                {submitting ? "Mengirim..." : "Ajukan Akses Guru"}
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  await logoutAll();
+                  go("/");
+                }}
+                className="min-btn min-btn-secondary shrink-0"
+              >
+                Keluar
+              </button>
+            </div>
+          </form>
+        )}
       </div>
     </div>
   );
 }
 
-type GuruTab = "beranda" | "kelas" | "nilai" | "progres" | "detail" | "analisis" | "soal" | "pengaturan" | "remedial";
+type GuruTab = "beranda" | "kelas" | "nilai" | "progres" | "detail" | "analisis" | "soal" | "pengaturan" | "remedial" | "kelola_guru";
 
-const MENUS: { id: GuruTab; label: string; icon: typeof HomeIcon }[] = [
+const MENUS: { id: GuruTab; label: string; icon: typeof HomeIcon; adminOnly?: boolean }[] = [
   { id: "beranda", label: "Beranda", icon: HomeIcon },
   { id: "kelas", label: "Kelas", icon: Users },
   { id: "nilai", label: "Nilai", icon: FileSpreadsheet },
@@ -145,12 +270,14 @@ const MENUS: { id: GuruTab; label: string; icon: typeof HomeIcon }[] = [
   { id: "soal", label: "Bank Soal", icon: BookMarked },
   { id: "pengaturan", label: "Pengaturan", icon: Settings },
   { id: "remedial", label: "Remedial", icon: RotateCcw },
+  { id: "kelola_guru", label: "Kelola Guru", icon: ShieldAlert, adminOnly: true },
 ];
 
 export function GuruDashboardPage() {
   const { guru, logoutAll, notify } = useApp();
   const activeGuru = guru;
   const activeGuruUid = activeGuru?.uid ?? null;
+  const isAdmin = activeGuru?.role === "admin";
   const [tab, setTab] = useState<GuruTab>("beranda");
   const [kelasList, setKelasList] = useState<KelasDoc[]>([]);
   const [selectedKode, setSelectedKode] = useState<string>("");
@@ -158,6 +285,26 @@ export function GuruDashboardPage() {
   const [allPercobaan, setAllPercobaan] = useState<Record<string, PercobaanDoc[]>>({});
   const [bankSoal, setBankSoal] = useState<SoalDoc[]>([]);
   const [loading, setLoading] = useState(false);
+
+  // Khusus Admin: Kelola Pengajuan & Daftar Guru
+  const [pengajuanList, setPengajuanList] = useState<PengajuanGuruDoc[]>([]);
+  const [guruList, setGuruList] = useState<GuruDoc[]>([]);
+  const [adminBusy, setAdminBusy] = useState<string | null>(null);
+
+  const loadAdminData = useCallback(async () => {
+    if (!isAdmin) return;
+    try {
+      const [pList, gList] = await Promise.all([fetchAllPengajuanGuru(), fetchAllGuru()]);
+      setPengajuanList(pList);
+      setGuruList(gList);
+    } catch {
+      // abaikan jika belum ada data / offline
+    }
+  }, [isAdmin]);
+
+  useEffect(() => {
+    if (isAdmin) void loadAdminData();
+  }, [isAdmin, loadAdminData]);
 
   // Form buat kelas
   const [newNamaKelas, setNewNamaKelas] = useState("");
@@ -411,7 +558,7 @@ export function GuruDashboardPage() {
           )}
 
           <nav className="scroll-thin flex gap-1 overflow-x-auto md:flex-1 md:flex-col md:overflow-visible" aria-label="Menu guru">
-            {MENUS.map((m) => {
+            {MENUS.filter((m) => !m.adminOnly || isAdmin).map((m) => {
               const Icon = m.icon;
               const active = tab === m.id;
               return (
@@ -462,6 +609,7 @@ export function GuruDashboardPage() {
               onClick={() => {
                 loadKelas();
                 if (selectedKode) loadKelasDetail(selectedKode);
+                if (isAdmin) loadAdminData();
               }}
               className="flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold hover:bg-slate-50"
             >
@@ -669,17 +817,31 @@ export function GuruDashboardPage() {
                               <td className="py-2 pr-3 font-semibold">{s.nama}</td>
                               <td className="py-2 pr-3">{s.xp} XP · {s.koin} koin</td>
                               <td className="py-2">
-                                <button
-                                  type="button"
-                                  onClick={async () => {
-                                    await removeSiswaFromKelas(selectedKelas.kodeKelas, s.uid, s.absen);
-                                    setSiswaList((list) => list.filter((x) => x.uid !== s.uid));
-                                    notify("info", `${s.nama} dikeluarkan dari kelas.`);
-                                  }}
-                                  className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold text-red-600 hover:bg-red-50"
-                                >
-                                  <Trash2 className="size-3.5" /> Keluarkan
-                                </button>
+                                <div className="flex flex-wrap gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={async () => {
+                                      await removeSiswaFromKelas(selectedKelas.kodeKelas, s.uid, s.absen);
+                                      setSiswaList((list) => list.filter((x) => x.uid !== s.uid));
+                                      notify("info", `Pilihan awal ${s.nama} direset. Siswa dapat memilih kelas & absen ulang saat masuk.`);
+                                    }}
+                                    className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold text-amber-700 hover:bg-amber-50"
+                                    title="Reset kelas & absen agar siswa bisa mengulang pilihan awal"
+                                  >
+                                    <RotateCcw className="size-3.5" /> Reset pilihan awal
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={async () => {
+                                      await removeSiswaFromKelas(selectedKelas.kodeKelas, s.uid, s.absen);
+                                      setSiswaList((list) => list.filter((x) => x.uid !== s.uid));
+                                      notify("info", `${s.nama} dikeluarkan dari kelas.`);
+                                    }}
+                                    className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold text-red-600 hover:bg-red-50"
+                                  >
+                                    <Trash2 className="size-3.5" /> Keluarkan
+                                  </button>
+                                </div>
                               </td>
                             </tr>
                           ))}
@@ -1219,6 +1381,156 @@ export function GuruDashboardPage() {
                   })}
                 </div>
               )}
+            </div>
+          )}
+          {/* 10. KELOLA GURU (KHUSUS ADMIN) */}
+          {tab === "kelola_guru" && isAdmin && (
+            <div className="space-y-5">
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+                <h3 className="mb-3 font-display text-lg font-bold">Pengajuan Guru ({pengajuanList.length})</h3>
+                {pengajuanList.length === 0 ? (
+                  <p className="text-sm text-slate-500">Belum ada pengajuan guru.</p>
+                ) : (
+                  <div className="scroll-thin overflow-x-auto">
+                    <table className="w-full text-left text-sm">
+                      <thead className="border-b border-slate-200 text-xs uppercase text-slate-500">
+                        <tr>
+                          <th className="py-2 pr-3">Nama</th>
+                          <th className="py-2 pr-3">Sekolah</th>
+                          <th className="py-2 pr-3">Email</th>
+                          <th className="py-2 pr-3">Status</th>
+                          <th className="py-2">Aksi</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {pengajuanList.map((p) => (
+                          <tr key={p.email} className="border-b border-slate-100">
+                            <td className="py-2 pr-3 font-semibold">{p.nama}</td>
+                            <td className="py-2 pr-3">{p.sekolah}</td>
+                            <td className="py-2 pr-3 text-xs font-semibold text-slate-600">{p.email}</td>
+                            <td className="py-2 pr-3">
+                              <span
+                                className={cn(
+                                  "rounded-full px-2.5 py-0.5 text-xs font-bold",
+                                  p.status === "disetujui"
+                                    ? "bg-emerald-100 text-emerald-800"
+                                    : p.status === "ditolak"
+                                      ? "bg-red-100 text-red-700"
+                                      : "bg-amber-100 text-amber-800"
+                                )}
+                              >
+                                {p.status}
+                              </span>
+                            </td>
+                            <td className="py-2">
+                              <div className="flex flex-wrap gap-1.5">
+                                {p.status !== "disetujui" && (
+                                  <Button
+                                    size="sm"
+                                    variant="primary"
+                                    disabled={adminBusy === p.email}
+                                    onClick={async () => {
+                                      setAdminBusy(p.email);
+                                      try {
+                                        await approvePengajuanGuru(p);
+                                        await loadAdminData();
+                                        notify("ok", `${p.nama} disetujui sebagai guru.`);
+                                      } catch (err: unknown) {
+                                        notify("bad", (err as Error)?.message || "Gagal menyetujui pengajuan.");
+                                      } finally {
+                                        setAdminBusy(null);
+                                      }
+                                    }}
+                                  >
+                                    <Check className="size-3.5" /> Setujui
+                                  </Button>
+                                )}
+                                {p.status !== "ditolak" && (
+                                  <Button
+                                    size="sm"
+                                    variant="secondary"
+                                    disabled={adminBusy === p.email}
+                                    onClick={async () => {
+                                      setAdminBusy(p.email);
+                                      try {
+                                        await rejectPengajuanGuru(p.email);
+                                        await loadAdminData();
+                                        notify("info", `Pengajuan ${p.nama} ditolak.`);
+                                      } catch (err: unknown) {
+                                        notify("bad", (err as Error)?.message || "Gagal menolak pengajuan.");
+                                      } finally {
+                                        setAdminBusy(null);
+                                      }
+                                    }}
+                                  >
+                                    Tolak
+                                  </Button>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+                <h3 className="mb-3 font-display text-lg font-bold">Daftar Guru Terdaftar ({guruList.length})</h3>
+                {guruList.length === 0 ? (
+                  <p className="text-sm text-slate-500">Belum ada guru terdaftar.</p>
+                ) : (
+                  <div className="scroll-thin overflow-x-auto">
+                    <table className="w-full text-left text-sm">
+                      <thead className="border-b border-slate-200 text-xs uppercase text-slate-500">
+                        <tr>
+                          <th className="py-2 pr-3">Nama</th>
+                          <th className="py-2 pr-3">Sekolah</th>
+                          <th className="py-2 pr-3">Email</th>
+                          <th className="py-2 pr-3">Status</th>
+                          <th className="py-2">Aksi</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {guruList.map((g) => (
+                          <tr key={g.email} className="border-b border-slate-100">
+                            <td className="py-2 pr-3 font-semibold">{g.nama || "-"}</td>
+                            <td className="py-2 pr-3">{g.sekolah || "-"}</td>
+                            <td className="py-2 pr-3 text-xs font-semibold text-slate-600">{g.email}</td>
+                            <td className="py-2 pr-3">
+                              <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-bold", g.active ? "bg-emerald-100 text-emerald-800" : "bg-slate-200 text-slate-700")}>
+                                {g.active ? "Aktif" : "Nonaktif"}
+                              </span>
+                            </td>
+                            <td className="py-2">
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                disabled={adminBusy === g.email}
+                                onClick={async () => {
+                                  setAdminBusy(g.email);
+                                  try {
+                                    await setGuruActive(g.email, !g.active);
+                                    await loadAdminData();
+                                    notify("ok", g.active ? `${g.email} dinonaktifkan.` : `${g.email} diaktifkan kembali.`);
+                                  } catch (err: unknown) {
+                                    notify("bad", (err as Error)?.message || "Gagal mengubah status guru.");
+                                  } finally {
+                                    setAdminBusy(null);
+                                  }
+                                }}
+                              >
+                                {g.active ? "Nonaktifkan" : "Aktifkan"}
+                              </Button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
             </div>
           )}
         </main>

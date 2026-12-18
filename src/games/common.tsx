@@ -2,6 +2,7 @@ import { useRef, type ReactNode } from "react";
 import { AppShell, Button, SectionCard } from "../components/ui";
 import { go } from "../core/router";
 import { useApp, useUser } from "../core/store";
+import { emitPetEvent } from "../core/petBus";
 
 export type GameKey = "g1" | "g2" | "g3";
 
@@ -15,6 +16,7 @@ export function useGameFinish(key: GameKey) {
     finish: (score: number) => {
       if (done.current) return { xp: 0, coins: 0, record: false };
       done.current = true;
+      emitPetEvent(score >= 50 ? "game_bagus" : "game_biasa");
       markMission("game");
       const record = score > best;
       update((x) => ({ ...x, progress: { ...x.progress, game: { ...x.progress.game, [key]: Math.max(best, score) } } }));

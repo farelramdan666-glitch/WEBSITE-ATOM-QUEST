@@ -383,8 +383,8 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
   );
   return (
     <Modal open={open} onClose={onClose} title="Pengaturan" actions={<Button onClick={onClose}>Selesai</Button>}>
-      {tog("Musik latar", settings.music, () => setSettings({ music: !settings.music }))}
-      {tog("Efek suara", settings.sfx, () => setSettings({ sfx: !settings.sfx }))}
+      {tog("Musik latar (BGM)", settings.music, () => setSettings({ music: !settings.music }))}
+      {tog("Efek suara (SFX)", settings.sfx, () => setSettings({ sfx: !settings.sfx }))}
       <div className="flex flex-wrap items-center justify-between gap-3 py-2">
         <span className="font-display text-lg font-bold">Tema tampilan</span>
         <div className="flex items-center gap-1.5">
