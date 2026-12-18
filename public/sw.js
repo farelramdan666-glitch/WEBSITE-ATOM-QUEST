@@ -1,5 +1,5 @@
-const CACHE = "atom-quest-v2-1";
-const PRECACHE = ["/", "/index.html", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/aset-asli/atom.png", "/aset-asli/bg-lab.png"];
+const CACHE = "atom-quest-v2-2";
+const PRECACHE = ["/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/aset-asli/atom.png", "/aset-asli/bg-lab.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(
@@ -23,6 +23,30 @@ self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET") return;
   const url = new URL(e.request.url);
   if (url.origin !== self.location.origin) return;
+
+  const isHtml =
+    e.request.mode === "navigate" ||
+    url.pathname === "/" ||
+    url.pathname === "/index.html" ||
+    (e.request.headers.get("accept") || "").includes("text/html");
+
+  // Network-first untuk HTML agar update deploy baru selalu langsung tampil (fallback cache saat offline)
+  if (isHtml) {
+    e.respondWith(
+      fetch(e.request)
+        .then((res) => {
+          if (res.ok) {
+            const cp = res.clone();
+            caches.open(CACHE).then((c) => c.put(e.request, cp));
+          }
+          return res;
+        })
+        .catch(() => caches.match(e.request).then((hit) => hit || caches.match("/index.html")))
+    );
+    return;
+  }
+
+  // Cache-first untuk aset statis (gambar, ikon, font)
   e.respondWith(
     caches.match(e.request).then(
       (hit) =>
