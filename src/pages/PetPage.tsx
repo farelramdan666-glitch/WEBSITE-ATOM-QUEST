@@ -239,7 +239,7 @@ export function PetPage() {
                   onPointerCancel={cancelLongPress}
                   aria-label={stage === 0 ? `Ketuk telur ${d.pet.name}` : `Ketuk atau tahan untuk mengelus ${d.pet.name}`}
                   className={cn(
-                    "group relative block size-[min(76vw,300px)] cursor-pointer select-none border-0 bg-transparent p-0 transition-transform duration-150 hover:scale-[1.03] active:scale-95 lg:size-[clamp(280px,48vh,400px)]",
+                    "group relative block size-[min(76vw,300px)] cursor-pointer select-none border-0 bg-transparent p-0 transition-transform duration-150 hover:scale-[1.03] active:scale-95 lg:size-[clamp(340px,56vh,460px)]",
                     hop && "animate-hop"
                   )}
                 >

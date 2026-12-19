@@ -192,7 +192,7 @@ export function HomePage() {
                 <div
                   className={cn(
                     "transition-transform",
-                    stage === 0 ? "h-[116px] w-[100px] sm:h-[144px] sm:w-[122px]" : "h-[138px] w-[138px] sm:h-[172px] sm:w-[172px]",
+                    stage === 0 ? "h-[118px] w-[102px] sm:h-[154px] sm:w-[130px] lg:h-[180px] lg:w-[152px]" : "h-[144px] w-[144px] sm:h-[192px] sm:w-[192px] lg:h-[224px] lg:w-[224px]",
                     petHop && "animate-hop"
                   )}
                 >

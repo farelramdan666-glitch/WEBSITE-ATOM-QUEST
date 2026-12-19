@@ -107,7 +107,7 @@ function HeroPet({ type, label, offsetMs }: { type: "cat" | "fox"; label: string
       onMouseLeave={() => setReact(null)}
       aria-label={`Sapa pet ${label}`}
       className={cn(
-        "relative z-20 size-[74px] shrink-0 cursor-pointer border-0 bg-transparent p-0 transition-transform duration-150 hover:-translate-y-1 hover:scale-105 sm:size-[92px] lg:size-[104px]",
+        "relative z-20 size-[76px] shrink-0 cursor-pointer border-0 bg-transparent p-0 transition-transform duration-150 hover:-translate-y-1 hover:scale-105 sm:size-[108px] lg:size-[136px]",
         hop && "animate-hop"
       )}
     >
@@ -126,7 +126,7 @@ function HeroPet({ type, label, offsetMs }: { type: "cat" | "fox"; label: string
 
 function HeroCast() {
   return (
-    <div className="relative mx-auto flex w-full max-w-[440px] items-end justify-center px-2 pb-3 pt-4">
+    <div className="relative mx-auto flex w-full max-w-[500px] items-end justify-center px-2 pb-3 pt-4">
       {/* Bayangan lantai lembut agar karakter & pet berpijak rapi tanpa menabrak teks */}
       <div
         className="pointer-events-none absolute inset-x-4 bottom-1 z-0 h-5 rounded-full"

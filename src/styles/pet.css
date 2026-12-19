@@ -368,8 +368,8 @@ html[data-theme="dark"] .pet-sprite-img {
 }
 @media (min-width: 1024px) {
   .pet-comp-size {
-    width: 132px;
-    height: 132px;
+    width: 152px;
+    height: 152px;
   }
   .pet-comp-size[data-small="true"] {
     width: 60px;
