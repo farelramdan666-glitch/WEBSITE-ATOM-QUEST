@@ -2,7 +2,6 @@ export interface AnggotaTim {
   nama: string;
   nim: string;
   email: string;
-  peran: string;
 }
 
 export const PENGEMBANG_INFO = {
@@ -24,43 +23,12 @@ export const PENGEMBANG_INFO = {
     institusi: "S1 Teknologi Pendidikan, Universitas Negeri Surabaya — PSDKU Kampus 5 Magetan",
   },
   anggota: [
-    {
-      nama: "Nabilla Aulia Putri",
-      nim: "25112104010",
-      email: "nabilla.25112104010@mhs.unesa.ac.id",
-      peran: "Rekan S1 Teknologi Pendidikan UNESA PSDKU Kampus 5 Magetan (catatan hak khusus belum tercatat).",
-    },
-    {
-      nama: "Mazraatun Naimah",
-      nim: "25112104035",
-      email: "mazraatun.25112104035@mhs.unesa.ac.id",
-      peran: "Rekan S1 Teknologi Pendidikan UNESA PSDKU Kampus 5 Magetan (kompilasi NIM/email).",
-    },
-    {
-      nama: "Irvan Agus Riyanto",
-      nim: "25112104039",
-      email: "irvan.25112104039@mhs.unesa.ac.id",
-      peran: "Rekan S1 Teknologi Pendidikan UNESA PSDKU Kampus 5 Magetan (kompilasi NIM/email).",
-    },
-    {
-      nama: "Shinta Berliana Fatmawati",
-      nim: "25112104041",
-      email: "shinta.25112104041@mhs.unesa.ac.id",
-      peran: "Rekan S1 Teknologi Pendidikan UNESA PSDKU Kampus 5 Magetan (kompilasi NIM/email).",
-    },
-    {
-      nama: "Farel Ramadani",
-      nim: "25112104056",
-      email: "farel.25112104056@mhs.unesa.ac.id",
-      peran:
-        "Mahasiswa S1 Teknologi Pendidikan UNESA PSDKU Kampus 5 Magetan, anggota Divisi Minat dan Bakat HIMA Teknologi Pendidikan, PJ Media Foto pameran, peserta SEAMOLEC & Liga PKM × PIMNESA 2026.",
-    },
-    {
-      nama: "Wanda Ani Nizar Auliya",
-      nim: "25112104059",
-      email: "wanda.25112104059@mhs.unesa.ac.id",
-      peran: "Rekan S1 Teknologi Pendidikan UNESA PSDKU Kampus 5 Magetan (kompilasi NIM/email).",
-    },
+    { nama: "Nabilla Aulia Putri", nim: "25112104010", email: "25112104010@mhs.unesa.ac.id" },
+    { nama: "Mazraatun Naimah", nim: "25112104035", email: "25112104035@mhs.unesa.ac.id" },
+    { nama: "Irvan Agus Riyanto", nim: "25112104039", email: "25112104039@mhs.unesa.ac.id" },
+    { nama: "Shinta Berliana Fatmawati", nim: "25112104041", email: "25112104041@mhs.unesa.ac.id" },
+    { nama: "Farel Ramadani", nim: "25112104056", email: "25112104056@mhs.unesa.ac.id" },
+    { nama: "Wanda Ani Nizar Auliya", nim: "25112104059", email: "25112104059@mhs.unesa.ac.id" },
   ] as AnggotaTim[],
   teknologi: [
     "React 19 dan TypeScript",

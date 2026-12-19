@@ -115,9 +115,6 @@ export function PengembangPage() {
                     <Mail className="size-3.5 shrink-0 text-[var(--accent)]" aria-hidden />
                     <span>{a.email}</span>
                   </p>
-                  <p className="mt-2 border-t border-[var(--line)] pt-2 text-xs font-semibold leading-relaxed text-[var(--text-muted)]">
-                    {a.peran}
-                  </p>
                 </div>
               ))}
             </div>
