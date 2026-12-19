@@ -161,8 +161,8 @@ export function HomePage() {
             </div>
           )}
 
-          <div className="relative z-10 flex translate-y-1 items-end justify-center">
-            <div className="relative z-10 h-[204px] w-[142px] shrink-0 sm:h-[238px] sm:w-[166px] lg:h-[262px] lg:w-[184px]">
+          <div className="relative z-10 flex items-end justify-center pb-1">
+            <div className="relative z-10 h-[204px] w-[142px] shrink-0 translate-y-[5px] sm:h-[238px] sm:w-[166px] lg:h-[262px] lg:w-[184px]">
               <Researcher
                 kind={d.profile.character}
                 mood="happy"
@@ -183,7 +183,7 @@ export function HomePage() {
                 onPointerLeave={cancelLongPress}
                 onPointerCancel={cancelLongPress}
                 aria-label={`${d.pet.name}, ketuk atau tahan untuk mengelus (${STAGE_NAME[stage]})`}
-                className="group relative z-20 -ml-6 translate-y-1 shrink-0 cursor-pointer select-none border-0 bg-transparent p-0 focus-visible:outline-royal sm:-ml-7"
+                className="group relative z-20 -ml-6 shrink-0 cursor-pointer select-none border-0 bg-transparent p-0 focus-visible:outline-royal sm:-ml-7"
               >
                 {(heroHearts !== null || petHop) && (
                   <div key={heroHearts ?? "hop"} className="pointer-events-none absolute inset-x-0 -top-6 z-20 flex justify-center gap-1" aria-hidden>
@@ -193,14 +193,17 @@ export function HomePage() {
                     </span>
                   </div>
                 )}
-                {/* Ground contact shadow di bawah kaki pet: ikut mengecil saat memantul */}
+                {/* Ground contact shadow lembut menyatu ke lantai: ikut mengecil saat memantul */}
                 <span
                   aria-hidden
                   className={cn(
-                    "pointer-events-none absolute inset-x-[12%] -bottom-1 z-0 h-3.5 rounded-full transition-all duration-200",
-                    petHop ? "scale-x-75 opacity-45" : "scale-x-100 opacity-90"
+                    "pointer-events-none absolute inset-x-[12%] bottom-[2px] z-0 h-3.5 rounded-full blur-[2px] transition-all duration-200",
+                    petHop ? "scale-x-75 opacity-40" : "scale-x-100 opacity-95"
                   )}
-                  style={{ background: "radial-gradient(closest-side, rgba(9, 32, 109, 0.34), rgba(9, 32, 109, 0.1) 60%, transparent 100%)" }}
+                  style={{
+                    background:
+                      "radial-gradient(ellipse at center, rgba(9, 32, 109, 0.36) 0%, rgba(9, 32, 109, 0.15) 48%, transparent 76%)",
+                  }}
                 />
                 <div
                   className={cn(

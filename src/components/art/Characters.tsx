@@ -146,10 +146,13 @@ export function Researcher({
         <span
           aria-hidden
           className={cn(
-            "pointer-events-none absolute inset-x-[16%] -bottom-1 z-0 h-3.5 rounded-full transition-all duration-200",
-            bouncing ? "scale-x-75 opacity-45" : "scale-x-100 opacity-90"
+            "pointer-events-none absolute inset-x-[18%] bottom-[4px] z-0 h-4 rounded-full blur-[2px] transition-all duration-200",
+            bouncing ? "scale-x-75 opacity-40" : "scale-x-100 opacity-95"
           )}
-          style={{ background: "radial-gradient(closest-side, rgba(9, 32, 109, 0.32), rgba(9, 32, 109, 0.1) 60%, transparent 100%)" }}
+          style={{
+            background:
+              "radial-gradient(ellipse at center, rgba(9, 32, 109, 0.38) 0%, rgba(9, 32, 109, 0.16) 48%, transparent 76%)",
+          }}
         />
       )}
       <img

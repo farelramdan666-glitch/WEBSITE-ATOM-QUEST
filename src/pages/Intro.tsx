@@ -121,14 +121,17 @@ function HeroPet({ type, label, offsetMs }: { type: "cat" | "fox"; label: string
           </span>
         </div>
       )}
-      {/* Ground contact shadow: mengecil & memudar halus saat pet memantul */}
+      {/* Ground contact shadow lembut menyatu ke lantai: mengecil halus saat pet memantul */}
       <span
         aria-hidden
         className={cn(
-          "pointer-events-none absolute inset-x-[14%] -bottom-1 z-0 h-3 rounded-full transition-all duration-200",
-          hop ? "scale-x-75 opacity-45" : "scale-x-100 opacity-90"
+          "pointer-events-none absolute inset-x-[14%] bottom-[2px] z-0 h-3.5 rounded-full blur-[2px] transition-all duration-200",
+          hop ? "scale-x-75 opacity-40" : "scale-x-100 opacity-95"
         )}
-        style={{ background: "radial-gradient(closest-side, rgba(9, 32, 109, 0.34), rgba(9, 32, 109, 0.1) 60%, transparent 100%)" }}
+        style={{
+          background:
+            "radial-gradient(ellipse at center, rgba(9, 32, 109, 0.36) 0%, rgba(9, 32, 109, 0.15) 48%, transparent 76%)",
+        }}
       />
       <div className={cn("relative z-10 size-full", hop && "animate-hop")}>
         <PetSprite
@@ -147,10 +150,10 @@ function HeroPet({ type, label, offsetMs }: { type: "cat" | "fox"; label: string
 
 function HeroCast() {
   return (
-    <div className="relative mx-auto flex w-full max-w-[440px] items-end justify-center px-1 pb-1 pt-4 sm:pt-5 lg:translate-y-2">
-      {/* Formasi rapat Trainer + Partner maju ke depan di area lantai laboratorium */}
+    <div className="relative mx-auto flex w-full max-w-[440px] items-end justify-center px-1 pb-3 pt-4 sm:pb-4 sm:pt-5">
+      {/* Formasi rapat Trainer + Partner sejajar tepat di garis lantai laboratorium */}
       <div className="relative z-10 flex items-end justify-center">
-        <div className="relative z-20 -mr-5 translate-y-1 sm:-mr-6">
+        <div className="relative z-20 -mr-5 sm:-mr-6">
           <HeroPet type="cat" label="Kucing Hiu" offsetMs={400} />
         </div>
         <Researcher
@@ -160,7 +163,7 @@ function HeroCast() {
           groundShadow
           idleOffsetMs={0}
           idleIntensity="subtle"
-          className="relative z-10 -mr-3 h-[184px] w-[132px] shrink-0 sm:h-[224px] sm:w-[162px] lg:h-[248px] lg:w-[178px]"
+          className="relative z-10 -mr-3 h-[184px] w-[132px] shrink-0 translate-y-[5px] sm:h-[224px] sm:w-[162px] lg:h-[248px] lg:w-[178px]"
         />
         <Researcher
           kind="girl"
@@ -169,9 +172,9 @@ function HeroCast() {
           groundShadow
           idleOffsetMs={1400}
           idleIntensity="subtle"
-          className="relative z-10 -ml-3 h-[184px] w-[132px] shrink-0 sm:h-[224px] sm:w-[162px] lg:h-[248px] lg:w-[178px]"
+          className="relative z-10 -ml-3 h-[184px] w-[132px] shrink-0 translate-y-[5px] sm:h-[224px] sm:w-[162px] lg:h-[248px] lg:w-[178px]"
         />
-        <div className="relative z-20 -ml-5 translate-y-1 sm:-ml-6">
+        <div className="relative z-20 -ml-5 sm:-ml-6">
           <HeroPet type="fox" label="Rubah" offsetMs={2100} />
         </div>
       </div>
