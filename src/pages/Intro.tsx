@@ -18,10 +18,10 @@ import { MinimalAtomicBg } from "../components/art/MinimalAtomicBg";
 import { Researcher } from "../components/art/Characters";
 import { Pet } from "../components/art/Pets";
 import { PetSprite, type PetPose } from "../components/PetSprite";
-import { Button, MuteButton, ThemeToggleButton } from "../components/ui";
+import { Button, Modal, MuteButton, ThemeToggleButton } from "../components/ui";
 import { Reveal } from "../components/Reveal";
 import { go } from "../core/router";
-import { sfx, startBgm } from "../core/audio";
+import { sfx, unlockAudio } from "../core/audio";
 import { useApp } from "../core/store";
 import { OPEN_CLASS_CODE, verifyClassCode } from "../firebase/auth";
 import type { KelasDoc } from "../firebase/firestore";
@@ -168,6 +168,7 @@ export function PublicHomePage() {
   } = useApp();
   const [busyRole, setBusyRole] = useState<null | "siswa" | "guru">(null);
   const [err, setErr] = useState("");
+  const [infoModal, setInfoModal] = useState<null | "panduan" | "privasi">(null);
 
   useEffect(() => {
     if (guruRejectedMsg) {
@@ -180,7 +181,7 @@ export function PublicHomePage() {
     clearGuruRejectedMsg();
     setErr("");
     setBusyRole("siswa");
-    startBgm();
+    unlockAudio(false);
     sfx("click");
     try {
       const next = await loginStudentWithGoogle();
@@ -260,12 +261,12 @@ export function PublicHomePage() {
             <button
               type="button"
               onClick={() => {
-                sfx("click");
+                sfx("nav_switch");
                 go("/pengembang");
               }}
               className="min-btn min-btn-ghost hidden md:inline-flex"
             >
-              Pengembang
+              Tentang
             </button>
             <button
               type="button"
@@ -296,17 +297,17 @@ export function PublicHomePage() {
       </header>
 
       <main className="relative z-10 mx-auto max-w-[1180px] space-y-8 px-4 py-6 sm:px-6 sm:py-8">
-        {/* Hero Publik */}
-        <section id="login-box" className="hero-card grid items-center gap-6 px-5 py-6 sm:px-9 sm:py-8 lg:grid-cols-[1.1fr_0.9fr] lg:gap-8">
+        {/* Hero Pembuka */}
+        <section id="login-box" className="hero-card grid items-center gap-6 px-5 py-6 sm:px-9 sm:py-8 lg:grid-cols-[1.12fr_0.88fr] lg:gap-8">
           <div className="relative z-10 space-y-3.5">
             <span className="inline-block rounded-full border border-[var(--min-border)] bg-[var(--min-surface)] px-3.5 py-1 font-display text-xs font-bold uppercase tracking-wider text-[var(--min-link)]">
-              Kimia Kelas X · SMA / MA
+              Kimia Kelas X (Fase E) · SMA/MA
             </span>
-            <h1 data-page-title tabIndex={-1} className="font-display text-3xl leading-[1.1] font-bold text-[var(--min-text)] focus:outline-none sm:text-5xl">
-              Jelajahi Dunia Struktur Atom Secara Interaktif
+            <h1 data-page-title tabIndex={-1} className="font-display text-3xl leading-[1.08] font-bold text-[var(--min-text)] focus:outline-none sm:text-5xl">
+              ATOM QUEST
             </h1>
-            <p className="max-w-xl text-base font-semibold text-[var(--min-muted)] sm:text-lg">
-              Materi bertahap, laboratorium virtual, mini-game, kuis berwaktu, dan pet pendamping dalam satu website belajar.
+            <p className="max-w-xl text-sm font-semibold leading-relaxed text-[var(--min-muted)] sm:text-base">
+              Platform belajar Struktur Atom interaktif untuk SMA/MA Kelas X. Pelajari konsep bertahap, bereksperimen di laboratorium virtual, dan pantau progres belajarmu dalam satu ruang.
             </p>
 
             {accessStage === "anonim" ? (
@@ -316,11 +317,11 @@ export function PublicHomePage() {
                     type="button"
                     disabled={busyRole !== null}
                     onClick={handleStudentLogin}
-                    className="min-btn min-btn-secondary min-h-[54px] flex-1 basis-[220px] !justify-center !px-5 !py-3"
+                    className="min-btn min-btn-secondary min-h-[54px] flex-1 basis-[210px] !justify-center !px-5 !py-3"
                   >
                     <GoogleLogoSvg className="size-5 shrink-0" />
                     <span className="text-left leading-tight">
-                      <span className="block">{busyRole === "siswa" ? "Menghubungkan..." : "Masuk sebagai Siswa"}</span>
+                      <span className="block">{busyRole === "siswa" ? "Menghubungkan..." : "Masuk Siswa"}</span>
                       <span className="block text-[11px] font-semibold text-[var(--min-muted)]">Login akun Google</span>
                     </span>
                   </button>
@@ -329,12 +330,12 @@ export function PublicHomePage() {
                     type="button"
                     disabled={busyRole !== null}
                     onClick={handleTeacherLogin}
-                    className="min-btn min-btn-gold min-h-[54px] flex-1 basis-[220px] !justify-center !px-5 !py-3"
+                    className="min-btn min-btn-gold min-h-[54px] flex-1 basis-[210px] !justify-center !px-5 !py-3"
                   >
                     <GraduationCap className="size-5 shrink-0" aria-hidden />
                     <span className="text-left leading-tight">
-                      <span className="block">{busyRole === "guru" ? "Memeriksa..." : "Masuk sebagai Guru"}</span>
-                      <span className="block text-[11px] font-semibold text-[#09206d]/80">Google Guru Terdaftar</span>
+                      <span className="block">{busyRole === "guru" ? "Memeriksa..." : "Masuk Guru"}</span>
+                      <span className="block text-[11px] font-semibold text-[#09206d]/80">Kelola kelas &amp; rekap</span>
                     </span>
                   </button>
                 </div>
@@ -345,19 +346,40 @@ export function PublicHomePage() {
                   </p>
                 )}
 
-                <p className="text-xs font-semibold text-[var(--min-muted)]">
-                  Siswa hanya menyimpan nama tampilan, nomor absen, kode kelas, progres, dan skor belajar.
-                </p>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-semibold text-[var(--min-muted)]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sfx("nav_switch");
+                      go("/pengembang");
+                    }}
+                    className="inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 font-display text-xs font-bold text-[var(--min-link)] hover:underline"
+                  >
+                    Tentang ATOM QUEST <ArrowRight className="size-3.5" aria-hidden />
+                  </button>
+                  <span aria-hidden>·</span>
+                  <span>Data siswa minimal: nama, absen, kode kelas, progres &amp; skor.</span>
+                </div>
               </div>
             ) : (
-              <div className="flex flex-wrap gap-3 pt-1">
+              <div className="flex flex-wrap items-center gap-3 pt-1">
                 <button type="button" onClick={() => go(stageToRoute(accessStage))} className="min-btn min-btn-primary">
                   <span>Lanjutkan Belajar</span>
                   <ArrowRight className="size-5" aria-hidden />
                 </button>
                 <Button variant="gold" onClick={handleTeacherLogin}>
-                  <GraduationCap className="size-4" aria-hidden /> Mode Guru
+                  <GraduationCap className="size-4" aria-hidden /> Masuk Guru
                 </Button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    sfx("nav_switch");
+                    go("/pengembang");
+                  }}
+                  className="min-btn min-btn-ghost !min-h-[42px] !px-3 !text-sm"
+                >
+                  Tentang →
+                </button>
               </div>
             )}
           </div>
@@ -367,16 +389,22 @@ export function PublicHomePage() {
           </div>
         </section>
 
-        {/* Daftar Fitur */}
+        {/* Daftar 5 Fitur Pembelajaran (Bento 3 + 2 penuh di desktop, tanpa ruang kosong janggal) */}
         <section aria-labelledby="fitur-heading" className="space-y-4">
           <h2 id="fitur-heading" className="font-display text-2xl font-bold text-[var(--min-text)]">
             Fitur Pembelajaran
           </h2>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
             {lockedCards.map((c, idx) => {
               const Icon = c.icon;
+              const spanClass =
+                idx < 3
+                  ? "lg:col-span-2"
+                  : idx === 3
+                    ? "lg:col-span-3"
+                    : "sm:col-span-2 lg:col-span-3";
               return (
-                <Reveal key={c.title} delay={idx * 60} className="h-full">
+                <Reveal key={c.title} delay={idx * 60} className={cn("h-full", spanClass)}>
                   <button
                     type="button"
                     onClick={promptLogin}
@@ -401,54 +429,126 @@ export function PublicHomePage() {
 
         {/* Gambaran Materi & Tujuan Pembelajaran */}
         <section className="grid gap-6 lg:grid-cols-2">
-          <div className="min-card p-6">
-            <h2 className="mb-3 font-display text-xl font-bold text-[var(--min-text)]">Materi (6 Bab)</h2>
-            <ol className="space-y-2.5">
-              {MATERI.map((m) => (
-                <li key={m.id} className="flex items-start gap-3 rounded-xl border border-[var(--min-border)] bg-[var(--min-surface-alt)] px-3.5 py-2.5">
-                  <span className="min-icon-box size-7 shrink-0 !rounded-full font-display text-xs font-extrabold">
-                    {m.id}
-                  </span>
-                  <div>
-                    <p className="font-display font-bold text-[var(--min-text)]">{m.judul}</p>
-                    <p className="text-xs font-semibold text-[var(--min-muted)]">{m.ringkas}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </div>
+          <Reveal className="h-full">
+            <div className="min-card h-full p-6">
+              <h2 className="mb-3 font-display text-xl font-bold text-[var(--min-text)]">Materi (6 Bab)</h2>
+              <ol className="space-y-2.5">
+                {MATERI.map((m) => (
+                  <li key={m.id} className="flex items-start gap-3 rounded-xl border border-[var(--min-border)] bg-[var(--min-surface-alt)] px-3.5 py-2.5">
+                    <span className="min-icon-box size-7 shrink-0 !rounded-full font-display text-xs font-extrabold">
+                      {m.id}
+                    </span>
+                    <div>
+                      <p className="font-display font-bold text-[var(--min-text)]">{m.judul}</p>
+                      <p className="text-xs font-semibold text-[var(--min-muted)]">{m.ringkas}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </Reveal>
 
-          <div className="min-card p-6">
-            <h2 className="mb-3 font-display text-xl font-bold text-[var(--min-text)]">Tujuan Pembelajaran</h2>
-            <ul className="space-y-2.5">
-              {TUJUAN.map((t) => (
-                <li key={t.id} className="flex items-start gap-2.5 text-sm font-semibold text-[var(--min-text)]">
-                  <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-[var(--success)]" aria-hidden />
-                  <span>{t.teks}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
+          <Reveal delay={80} className="h-full">
+            <div className="min-card h-full p-6">
+              <h2 className="mb-3 font-display text-xl font-bold text-[var(--min-text)]">Tujuan Pembelajaran</h2>
+              <ul className="space-y-2.5">
+                {TUJUAN.map((t) => (
+                  <li key={t.id} className="flex items-start gap-2.5 text-sm font-semibold text-[var(--min-text)]">
+                    <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-[var(--success)]" aria-hidden />
+                    <span>{t.teks}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </Reveal>
         </section>
       </main>
 
-      {/* Footer */}
-      <footer className="relative z-10 border-t border-[var(--min-border)] bg-[var(--min-surface)] py-6 text-sm text-[var(--min-muted)]">
-        <div className="mx-auto flex max-w-[1180px] flex-wrap items-center justify-between gap-4 px-4 sm:px-6">
-          <div>
-            <p className="font-display font-bold text-[var(--min-text)]">ATOM QUEST</p>
-            <p className="text-xs">Kimia Kelas X SMA · S1 Teknologi Pendidikan, UNESA</p>
+      {/* Footer Standar Produk */}
+      <footer className="relative z-10 border-t border-[var(--min-border)] bg-[var(--min-surface)] py-7 text-sm text-[var(--min-muted)]">
+        <div className="mx-auto max-w-[1180px] space-y-5 px-4 sm:px-6">
+          <div className="flex flex-col justify-between gap-5 md:flex-row md:items-center">
+            <div className="max-w-lg space-y-1">
+              <p className="font-display text-base font-bold text-[var(--min-text)]">ATOM QUEST</p>
+              <p className="text-xs font-semibold leading-relaxed text-[var(--min-muted)] sm:text-sm">
+                Media pembelajaran interaktif Kimia Kelas X untuk eksplorasi struktur atom, laboratorium virtual, dan pelacakan progres kelas.
+              </p>
+            </div>
+
+            <nav aria-label="Tautan footer" className="flex flex-wrap items-center gap-x-5 gap-y-2 font-display text-xs font-bold sm:text-sm">
+              <button
+                type="button"
+                onClick={() => {
+                  sfx("nav_switch");
+                  go("/pengembang");
+                }}
+                className="min-h-[40px] cursor-pointer text-[var(--min-link)] hover:underline"
+              >
+                Tentang
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  sfx("ui_click");
+                  setInfoModal("panduan");
+                }}
+                className="min-h-[40px] cursor-pointer text-[var(--min-text)] hover:underline"
+              >
+                Panduan &amp; Aturan Kelas
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  sfx("ui_click");
+                  setInfoModal("privasi");
+                }}
+                className="min-h-[40px] cursor-pointer text-[var(--min-text)] hover:underline"
+              >
+                Privasi Data
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  sfx("nav_switch");
+                  go("/guru/masuk");
+                }}
+                className="min-h-[40px] cursor-pointer text-[var(--min-text)] hover:underline"
+              >
+                Masuk Guru
+              </button>
+            </nav>
           </div>
-          <div className="flex flex-wrap items-center gap-4 font-display font-bold">
-            <button type="button" onClick={() => go("/pengembang")} className="min-h-[44px] cursor-pointer text-[var(--min-link)] hover:underline">
-              Pengembang Website
-            </button>
-            <button type="button" onClick={() => go("/guru/masuk")} className="min-h-[44px] cursor-pointer text-[var(--min-text)] hover:underline">
-              Masuk sebagai Guru
-            </button>
+
+          <div className="border-t border-[var(--min-border)] pt-4 text-xs font-semibold text-[var(--min-muted)]">
+            © 2026 ATOM QUEST
           </div>
         </div>
       </footer>
+
+      <Modal
+        open={infoModal === "panduan"}
+        onClose={() => setInfoModal(null)}
+        title="Panduan & Aturan Kelas"
+        actions={<Button onClick={() => setInfoModal(null)}>Mengerti</Button>}
+      >
+        <ul className="list-disc space-y-2 pl-5 text-sm font-semibold leading-relaxed text-[var(--min-muted)]">
+          <li>Siswa masuk menggunakan akun Google, lalu memasukkan kode kelas dari guru dan nomor absen.</li>
+          <li>Materi 1–6 dipelajari bertahap dan progres tersimpan otomatis; materi yang selesai dapat dibuka kembali sebagai Materi Lengkap.</li>
+          <li>Kuis Materi dan Evaluasi Akhir bersifat berwaktu (20 detik/soal); keluar di tengah kuis akan mereset percobaan.</li>
+          <li>Laboratorium Virtual, Arena Game, dan Virtual Pet dapat dieksplorasi secara santai tanpa hukuman keluar.</li>
+        </ul>
+      </Modal>
+
+      <Modal
+        open={infoModal === "privasi"}
+        onClose={() => setInfoModal(null)}
+        title="Privasi Data"
+        actions={<Button onClick={() => setInfoModal(null)}>Tutup</Button>}
+      >
+        <p className="text-sm font-semibold leading-relaxed text-[var(--min-muted)]">
+          ATOM QUEST hanya menyimpan data minimal untuk keperluan belajar: nama tampilan, nomor absen, kode kelas, pilihan karakter/pet, progres materi, dan skor kuis. Data siswa hanya dapat diakses oleh akun siswa yang bersangkutan dan guru pemilik kelas.
+        </p>
+      </Modal>
     </div>
   );
 }

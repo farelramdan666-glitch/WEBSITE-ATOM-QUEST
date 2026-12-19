@@ -396,6 +396,15 @@ function crossfadeTo(track: BgmTrack, durationMs = BGM_CROSSFADE_MS) {
     });
 }
 
+export function unlockAudio(playNow = true, track?: BgmTrack) {
+  userUnlocked = true;
+  ensureContext();
+  if (track) currentTrack = track;
+  if (!playNow || !musicOn || document.hidden) return;
+  if (activeDeck && activeDeck.src.endsWith(BGM_FILES[currentTrack]) && !activeDeck.paused) return;
+  crossfadeTo(currentTrack, activeDeck ? BGM_CROSSFADE_MS : 750);
+}
+
 export function startBgm(track?: BgmTrack) {
   clearSwitchDebounce();
   if (track) currentTrack = track;
@@ -415,7 +424,7 @@ export function startBgm(track?: BgmTrack) {
       return;
     }
   }
-  crossfadeTo(currentTrack, activeDeck ? BGM_CROSSFADE_MS : 450);
+  crossfadeTo(currentTrack, activeDeck ? BGM_CROSSFADE_MS : 750);
 }
 
 export function stopBgm() {

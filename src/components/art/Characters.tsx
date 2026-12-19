@@ -17,6 +17,7 @@ export function Researcher({
   pose,
   interactive = false,
   speech,
+  hideBubble = false,
   idleOffsetMs = 0,
   idleIntensity = "normal",
   groundShadow = false,
@@ -27,6 +28,7 @@ export function Researcher({
   pose?: "stand" | "jump";
   interactive?: boolean;
   speech?: string;
+  hideBubble?: boolean;
   idleOffsetMs?: number;
   idleIntensity?: "subtle" | "normal";
   groundShadow?: boolean;
@@ -59,9 +61,11 @@ export function Researcher({
     window.setTimeout(() => setBouncing(false), 540);
     window.setTimeout(() => setReactPose((cur) => (cur === next ? null : cur)), 820);
     window.setTimeout(() => setSparkId((cur) => (cur === id ? null : cur)), 1100);
-    const msg = speech || GREETINGS[Math.floor(Math.random() * GREETINGS.length)];
-    setBubble(msg);
-    window.setTimeout(() => setBubble((cur) => (cur === msg ? null : cur)), 2200);
+    if (!hideBubble) {
+      const msg = speech || GREETINGS[Math.floor(Math.random() * GREETINGS.length)];
+      setBubble(msg);
+      window.setTimeout(() => setBubble((cur) => (cur === msg ? null : cur)), 2200);
+    }
   };
 
   const handleMouseEnter = () => {
@@ -126,7 +130,7 @@ export function Researcher({
       aria-label={interactive ? `Sapa ${kind === "girl" ? "peneliti cewek" : "peneliti cowok"}` : undefined}
       data-mood={mood}
     >
-      {bubble && (
+      {!hideBubble && bubble && (
         <span
           role="status"
           className="animate-pop pointer-events-none absolute -top-7 left-1/2 z-30 -translate-x-1/2 whitespace-nowrap rounded-full border-2 border-navy bg-white px-3 py-1 font-display text-xs font-bold text-navy shadow-md"

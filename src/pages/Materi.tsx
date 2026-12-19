@@ -5,6 +5,7 @@ import { Mascot } from "../components/art/Mascot";
 import { Researcher } from "../components/art/Characters";
 import { MateriVisual } from "../components/MateriVisual";
 import { Tilt3D } from "../components/Tilt3D";
+import { Reveal } from "../components/Reveal";
 import { QuestionView } from "../components/QuestionView";
 import { MATERI, getMateri, type Blok, type Materi as MateriType } from "../data/materi";
 import { DIALOG_PENGANTAR } from "../data/dialogPengantar";
@@ -256,8 +257,8 @@ export function MateriMenu() {
                 : m.ringkas;
 
           return (
+            <Reveal key={m.id} delay={Math.min(m.id - 1, 4) * 45}>
             <button
-              key={m.id}
               type="button"
               onClick={() => {
                 if (locked) {
@@ -268,7 +269,7 @@ export function MateriMenu() {
                   go(`/materi/${m.id}`);
                 }
               }}
-              className={cn("min-card min-card-interactive flex min-h-[84px] items-center gap-3.5 p-4 text-left", locked && "opacity-65")}
+              className={cn("min-card min-card-interactive flex min-h-[84px] w-full items-center gap-3.5 p-4 text-left", locked && "opacity-65")}
             >
               <span
                 className={cn(
@@ -285,6 +286,7 @@ export function MateriMenu() {
                 </span>
               </span>
             </button>
+            </Reveal>
           );
         })}
       </div>

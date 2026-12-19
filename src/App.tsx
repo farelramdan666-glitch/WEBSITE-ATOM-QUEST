@@ -1,8 +1,8 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Lock } from "lucide-react";
 import { AppProvider, useApp } from "./core/store";
 import { go, replace, useRoute } from "./core/router";
-import { bgmTrackForRoute, setBgmTrack, startBgm } from "./core/audio";
+import { bgmTrackForRoute, setBgmTrack, stopBgm, unlockAudio } from "./core/audio";
 import { AtomLogo } from "./components/art/AtomLogo";
 import { AppShell, Button, CelebrationLayer, ConfirmModal, SectionCard, ToastLayer } from "./components/ui";
 import { WebShell } from "./components/WebShell";
@@ -129,27 +129,48 @@ function Router() {
     replace(redirect);
   }, [redirect, redirectReason, notify]);
 
-  // Ganti BGM hanya saat masuk/keluar sesi spesifik; klik tombol header umum tetap di Main Theme
-  // (Sesi Lab/Game/Kuis beralih saat menekan "Mulai" di BriefingCard)
+  const basePathRef = useRef(basePath);
+  basePathRef.current = basePath;
+  const musicOnRef = useRef(settings.music);
+  musicOnRef.current = settings.music;
+
+  // Jangan memutar BGM otomatis di halaman pembuka (/#/).
+  // Saat masuk rute aplikasi lain setelah audio ter-unlock, crossfade halus ke track sesuai sesi.
   useEffect(() => {
+    if (basePath === "/" || basePath === "") {
+      stopBgm();
+      return;
+    }
     const t = bgmTrackForRoute(basePath);
     if (t === "main" || t === "materi" || t === "pet") {
       setBgmTrack(t);
     }
   }, [basePath]);
 
-  // Autoplay unlock aman pada interaksi pengguna pertama (pointerdown / keydown)
+  // Unlock audio secara aman pada gestur pertama (pointerdown / click / keydown) tanpa NotAllowedError.
+  // Di halaman pembuka (/#/), audio hanya di-unlock tanpa langsung menyalakan BGM.
   useEffect(() => {
-    const unlock = () => {
-      if (settings.music) startBgm(bgmTrackForRoute(basePath));
+    const onFirstGesture = () => {
+      const pathNow = basePathRef.current;
+      const isLanding = pathNow === "/" || pathNow === "";
+      if (isLanding) {
+        unlockAudio(false);
+      } else {
+        unlockAudio(musicOnRef.current, bgmTrackForRoute(pathNow));
+      }
+      window.removeEventListener("pointerdown", onFirstGesture);
+      window.removeEventListener("click", onFirstGesture);
+      window.removeEventListener("keydown", onFirstGesture);
     };
-    window.addEventListener("pointerdown", unlock, { once: true });
-    window.addEventListener("keydown", unlock, { once: true });
+    window.addEventListener("pointerdown", onFirstGesture, { passive: true });
+    window.addEventListener("click", onFirstGesture, { passive: true });
+    window.addEventListener("keydown", onFirstGesture, { passive: true });
     return () => {
-      window.removeEventListener("pointerdown", unlock);
-      window.removeEventListener("keydown", unlock);
+      window.removeEventListener("pointerdown", onFirstGesture);
+      window.removeEventListener("click", onFirstGesture);
+      window.removeEventListener("keydown", onFirstGesture);
     };
-  }, [settings.music, basePath]);
+  }, []);
 
   // Tunggu status auth Firebase selesai sebelum menggambar halaman (hindari kilatan layar login)
   if (!authReady) {

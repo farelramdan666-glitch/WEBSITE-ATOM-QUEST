@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ArrowLeft, Check, Coins, Lock, Play, Settings, UserRound, Volume2, Target as TargetIcon, Circle } from "lucide-react";
 import { AppShell, Button, Modal, ProgressBar, SectionCard } from "../components/ui";
 import { Researcher } from "../components/art/Characters";
+import { Reveal } from "../components/Reveal";
 import { go } from "../core/router";
 import { sfx } from "../core/audio";
 import { useApp, useUser } from "../core/store";
@@ -276,6 +277,7 @@ export function ProfilPage() {
         {/* Grid 2 kolom seimbang di desktop, stack lega di HP */}
         <div className="grid gap-5 lg:grid-cols-[1.15fr_0.85fr] lg:items-start">
           {/* KIRI: Ringkasan Progres + Tabel Nilai */}
+          <Reveal>
           <section className="min-card space-y-4 p-5 sm:p-6">
             <div className="flex items-center justify-between gap-2">
               <h3 className="font-display text-lg font-bold text-[var(--min-text)] sm:text-xl">Ringkasan Progres</h3>
@@ -348,9 +350,10 @@ export function ProfilPage() {
               </table>
             </div>
           </section>
+          </Reveal>
 
           {/* KANAN: Lencana + Info Aplikasi */}
-          <div className="space-y-5">
+          <Reveal delay={80} className="space-y-5">
             {gamifikasiOn && (
               <section className="min-card space-y-3.5 p-5 sm:p-6">
                 <div className="flex items-center justify-between gap-2">
@@ -410,7 +413,7 @@ export function ProfilPage() {
                 Buka Halaman Tentang
               </button>
             </section>
-          </div>
+          </Reveal>
         </div>
       </div>
 
