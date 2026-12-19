@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { AccessoryOverlay, EGG_SRC, PET_SRC } from "./art/Pets";
 import type { PetType } from "../core/types";
+import { useMicroIdle } from "../core/useMicroIdle";
 import { cn } from "../utils/cn";
 import "../styles/pet.css";
 
@@ -33,15 +34,6 @@ export function petHdSrc(type: PetType, stage: 0 | 1 | 2 | 3, pose: PetPose, tir
   return `/aset-asli/pet-hd/${STAGE_FOLDER[stage]}/${type}-${expr}.png`;
 }
 
-/** Map ekspresi ke kelas animasi gerak ringan CSS */
-function animPoseKey(pose: PetPose): string {
-  if (pose === "celebrate" || pose === "senang") return "senang";
-  if (pose === "love" || pose === "makan") return "makan";
-  if (pose === "confident" || pose === "mikir") return "mikir";
-  if (pose === "tidur") return "tidur";
-  return "idle";
-}
-
 const NAMA: Record<PetType, string> = { fox: "rubah", bunny: "kelinci", cat: "kucing", penguin: "pinguin" };
 const SCALE = [1, 0.9, 0.96, 1.02];
 
@@ -52,6 +44,8 @@ export function PetSprite({
   equipped = [],
   motion = true,
   tired = false,
+  idleOffsetMs = 0,
+  idleIntensity = "normal",
   className,
   label,
 }: {
@@ -62,6 +56,8 @@ export function PetSprite({
   /** false = tanpa gerak spontan (mis. "Pet diam") */
   motion?: boolean;
   tired?: boolean;
+  idleOffsetMs?: number;
+  idleIntensity?: "subtle" | "normal";
   className?: string;
   label?: string;
 }) {
@@ -70,24 +66,29 @@ export function PetSprite({
   const egg = stage === 0;
   const src = fallback ? (egg ? EGG_SRC[type] : PET_SRC[type]) : petHdSrc(type, stage, pose, tired);
 
+  const micro = useMicroIdle({
+    enabled: motion && pose !== "tidur",
+    offsetMs: idleOffsetMs + (type === "fox" ? 700 : type === "cat" ? 1500 : type === "bunny" ? 2100 : 1100),
+    intensity: idleIntensity,
+  });
+
   return (
     <div
       className={cn("pet-sprite", className)}
-      data-pose={egg ? "idle" : animPoseKey(pose)}
+      data-pose={egg ? "idle" : pose === "tidur" ? "tidur" : "calm"}
       data-motion={motion ? "on" : "off"}
       data-tired={!egg && tired ? "true" : "false"}
       data-egg={egg ? "true" : "false"}
       role="img"
       aria-label={egg ? `${alt} (telur)` : alt}
     >
-      <div className="pet-sprite-body" style={egg ? undefined : { scale: SCALE[stage] }}>
+      <div className="pet-sprite-body" style={{ scale: egg ? 1 : SCALE[stage], ...micro.style }}>
         <img
           src={src}
           alt=""
           draggable={false}
           onError={() => setFallback(true)}
           className="pet-sprite-img"
-          style={egg ? { animation: "none" } : undefined}
         />
         {!egg && <AccessoryOverlay equipped={equipped} />}
       </div>

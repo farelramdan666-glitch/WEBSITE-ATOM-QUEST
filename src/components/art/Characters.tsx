@@ -1,12 +1,13 @@
-import { useEffect, useState } from "react";
+import { useRef, useState } from "react";
 import type { Character, Mood } from "../../core/types";
 import { sfx } from "../../core/audio";
+import { useMicroIdle } from "../../core/useMicroIdle";
 import { cn } from "../../utils/cn";
 
 const GREETINGS = [
   "Semangat belajar, ya!",
   "Ayo pecahkan misteri atom!",
-  "Klik lagi kalau butuh semangat!",
+  "Siap jelajahi struktur atom?",
   "Kamu pasti bisa kuasai materi ini!",
 ];
 
@@ -16,6 +17,8 @@ export function Researcher({
   pose,
   interactive = false,
   speech,
+  idleOffsetMs = 0,
+  idleIntensity = "normal",
   className = "",
 }: {
   kind: Character;
@@ -23,41 +26,70 @@ export function Researcher({
   pose?: "stand" | "jump";
   interactive?: boolean;
   speech?: string;
+  idleOffsetMs?: number;
+  idleIntensity?: "subtle" | "normal";
   className?: string;
 }) {
-  const [hopping, setHopping] = useState(false);
+  const [reactPose, setReactPose] = useState<null | "wave" | "thumbs" | "jump">(null);
+  const [hovered, setHovered] = useState(false);
   const [bubble, setBubble] = useState<string | null>(null);
-  const [blinking, setBlinking] = useState(false);
+  const [fallback, setFallback] = useState(false);
+  const lastHoverSfx = useRef(0);
 
-  // Kedipan berkala halus (simulasi hidup untuk gambar 1 pose)
-  useEffect(() => {
-    const iv = window.setInterval(() => {
-      setBlinking(true);
-      window.setTimeout(() => setBlinking(false), 160);
-    }, 4400);
-    return () => window.clearInterval(iv);
-  }, []);
+  const isReacting = pose === "jump" || reactPose !== null;
+  const micro = useMicroIdle({
+    enabled: !isReacting && !hovered,
+    offsetMs: idleOffsetMs + (kind === "girl" ? 1300 : 200),
+    intensity: idleIntensity,
+  });
 
-  const triggerHop = () => {
+  const triggerClick = () => {
     if (!interactive) return;
-    sfx("click");
-    setHopping(false);
-    window.requestAnimationFrame(() => setHopping(true));
-    window.setTimeout(() => setHopping(false), 520);
+    sfx("ui_click");
+    const next: "wave" | "thumbs" | "jump" = Math.random() < 0.45 ? "wave" : Math.random() < 0.75 ? "thumbs" : "jump";
+    setReactPose(next);
+    window.setTimeout(() => setReactPose((cur) => (cur === next ? null : cur)), 780);
     const msg = speech || GREETINGS[Math.floor(Math.random() * GREETINGS.length)];
     setBubble(msg);
     window.setTimeout(() => setBubble((cur) => (cur === msg ? null : cur)), 2200);
   };
 
-  const isJump = pose === "jump" || hopping;
-  const src =
-    kind === "boy"
-      ? isJump
-        ? "/aset-asli/cowok-lompat.png"
-        : "/aset-asli/cowok-full.png"
-      : isJump
-        ? "/aset-asli/cewek-lompat.png"
-        : "/aset-asli/cewek-full.png";
+  const handleMouseEnter = () => {
+    if (!interactive) return;
+    setHovered(true);
+    const now = performance.now();
+    if (now - lastHoverSfx.current > 900) {
+      lastHoverSfx.current = now;
+      sfx("ui_click");
+    }
+  };
+
+  let src: string;
+  if (fallback) {
+    src =
+      kind === "boy"
+        ? isReacting
+          ? "/aset-asli/cowok-lompat.png"
+          : "/aset-asli/cowok-full.png"
+        : isReacting
+          ? "/aset-asli/cewek-lompat.png"
+          : "/aset-asli/cewek-full.png";
+  } else if (pose === "jump" || reactPose === "jump") {
+    src = `/aset-asli/char-hd/${kind}-jump.png`;
+  } else if (reactPose === "wave") {
+    src = `/aset-asli/char-hd/${kind}-wave.png`;
+  } else if (reactPose === "thumbs" || hovered) {
+    src = `/aset-asli/char-hd/${kind}-thumbs.png`;
+  } else if (mood === "think" && kind === "boy") {
+    src = `/aset-asli/char-hd/boy-think.png`;
+  } else if (micro.isBlinking) {
+    src = `/aset-asli/char-hd/${kind}-blink.png`;
+  } else {
+    src = `/aset-asli/char-hd/${kind}-idle.png`;
+  }
+
+  // Pada blink frame asli (foto mata tertutup), jangan squash vertikal lagi agar kepala tidak bergeser
+  const imgStyle = micro.isBlinking && !fallback ? { transformOrigin: "50% 92%" } : micro.style;
 
   return (
     <div
@@ -66,13 +98,15 @@ export function Researcher({
         interactive && "cursor-pointer",
         className
       )}
-      onClick={interactive ? triggerHop : undefined}
+      onClick={interactive ? triggerClick : undefined}
+      onMouseEnter={interactive ? handleMouseEnter : undefined}
+      onMouseLeave={interactive ? () => setHovered(false) : undefined}
       onKeyDown={
         interactive
           ? (e) => {
               if (e.key === "Enter" || e.key === " ") {
                 e.preventDefault();
-                triggerHop();
+                triggerClick();
               }
             }
           : undefined
@@ -90,22 +124,16 @@ export function Researcher({
           {bubble}
         </span>
       )}
-      {blinking && !isJump && (
-        <span
-          aria-hidden
-          className="pointer-events-none absolute top-[18%] left-1/2 z-20 -translate-x-1/2 rounded-full bg-gold/90 px-2 py-0.5 text-[10px] font-bold text-navy opacity-75"
-        >
-          ✦
-        </span>
-      )}
       <img
         src={src}
         alt={kind === "girl" ? "Karakter peneliti cewek" : "Karakter peneliti cowok"}
         draggable={false}
+        onError={() => setFallback(true)}
+        style={imgStyle}
         className={cn(
-          "h-full w-full object-contain drop-shadow-[0_12px_18px_rgba(9,32,109,0.22)] transition-transform duration-200",
-          hopping && "animate-hop",
-          mood === "think" && "brightness-[0.98]"
+          "h-full w-full object-contain drop-shadow-[0_12px_18px_rgba(9,32,109,0.22)]",
+          reactPose === "jump" && "animate-hop",
+          hovered && !reactPose && "-translate-y-1 scale-[1.03] transition-transform duration-150"
         )}
       />
     </div>

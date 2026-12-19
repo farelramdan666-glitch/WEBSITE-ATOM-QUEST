@@ -154,7 +154,7 @@ export function HomePage() {
           />
 
           <div className="absolute bottom-6 left-[6%] h-[195px] w-[125px] sm:left-[10%] sm:h-[245px] sm:w-[160px] lg:h-[265px] lg:w-[175px]">
-            <Researcher kind={d.profile.character} mood="happy" interactive className="size-full animate-breathe" />
+            <Researcher kind={d.profile.character} mood="happy" interactive idleOffsetMs={300} idleIntensity="normal" className="size-full" />
           </div>
 
           {gamifikasiOn && (

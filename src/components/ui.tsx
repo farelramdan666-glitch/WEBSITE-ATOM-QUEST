@@ -7,6 +7,7 @@ import { useApp, useUser } from "../core/store";
 import { levelProgress, petMood } from "../core/gamification";
 import { AvatarHead } from "./art/Characters";
 import { EGG_SRC, PET_SRC } from "./art/Pets";
+import { petHdSrc } from "./PetSprite";
 import { sup } from "../data/unsur";
 
 type Variant = "primary" | "gold" | "green" | "danger" | "secondary";
@@ -279,7 +280,14 @@ export function CelebrationLayer() {
                 )}
               </div>
             ) : (
-              <img src={PET_SRC[data.pet.type]} alt={data.pet.name} className="h-44 w-44 animate-hop object-contain drop-shadow-[0_14px_20px_rgba(9,32,109,0.3)]" />
+              <img
+                src={petHdSrc(data.pet.type, 1, "celebrate")}
+                alt={data.pet.name}
+                onError={(e) => {
+                  if (e.currentTarget.src !== PET_SRC[data.pet.type]) e.currentTarget.src = PET_SRC[data.pet.type];
+                }}
+                className="h-44 w-44 animate-hop object-contain drop-shadow-[0_14px_20px_rgba(9,32,109,0.3)]"
+              />
             )}
           </div>
         ) : (

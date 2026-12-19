@@ -207,42 +207,12 @@ html[data-theme="dark"] .pet-sprite-img {
   filter: drop-shadow(0 10px 12px rgba(0, 0, 0, 0.45));
 }
 
-.pet-sprite[data-motion="on"] .pet-sprite-body {
-  animation: petIdleBob 3.4s ease-in-out infinite;
-}
-.pet-sprite[data-motion="on"] .pet-sprite-img {
-  animation: petBlink 5.6s ease-in-out infinite;
-}
-.pet-sprite[data-motion="on"][data-pose="senang"] .pet-sprite-body {
-  animation: petCheer 0.9s ease-in-out infinite;
-}
-.pet-sprite[data-motion="on"][data-pose="mikir"] .pet-sprite-body {
-  animation: petThink 2.2s ease-in-out infinite;
-}
-.pet-sprite[data-motion="on"][data-pose="makan"] .pet-sprite-body {
-  animation: petChomp 0.5s ease-in-out infinite;
-}
-.pet-sprite[data-motion="on"][data-pose="tidur"] .pet-sprite-body {
-  animation: petSnooze 4s ease-in-out infinite;
-}
+/* Default diam tenang: gerak micro-idle berjeda dikendalikan useMicroIdle (blink, tilt, breath) */
 .pet-sprite[data-pose="tidur"] .pet-sprite-img {
   filter: saturate(0.85) brightness(0.96) drop-shadow(0 10px 12px rgba(9, 32, 109, 0.2));
-  animation: none;
 }
-/* Lesu (lapar / kurang senang): lebih lambat, sedikit pudar & miring */
 .pet-sprite[data-tired="true"] .pet-sprite-img {
-  filter: saturate(0.82) drop-shadow(0 10px 12px rgba(9, 32, 109, 0.2));
-}
-.pet-sprite[data-tired="true"][data-motion="on"][data-pose="idle"] .pet-sprite-body {
-  animation: petIdleBob 5.2s ease-in-out infinite;
-  rotate: -2deg;
-}
-
-.pet-sprite[data-egg="true"][data-motion="on"] .pet-sprite-body {
-  animation: wobble 2.8s ease-in-out infinite;
-}
-.pet-sprite[data-egg="true"] .pet-sprite-img {
-  animation: none;
+  filter: saturate(0.84) drop-shadow(0 10px 12px rgba(9, 32, 109, 0.2));
 }
 
 .pet-sprite-badge {

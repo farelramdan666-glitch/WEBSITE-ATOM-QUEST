@@ -16,8 +16,8 @@ import {
 } from "lucide-react";
 import { MinimalAtomicBg } from "../components/art/MinimalAtomicBg";
 import { Researcher } from "../components/art/Characters";
-import { Mascot } from "../components/art/Mascot";
 import { Pet } from "../components/art/Pets";
+import { PetSprite, type PetPose } from "../components/PetSprite";
 import { Button, MuteButton, ThemeToggleButton } from "../components/ui";
 import { Reveal } from "../components/Reveal";
 import { go } from "../core/router";
@@ -82,6 +82,79 @@ export function stageToRoute(stage: AccessStage): string {
     case "siap":
       return "/home";
   }
+}
+
+function HeroPet({ type, label, offsetMs }: { type: "cat" | "fox"; label: string; offsetMs: number }) {
+  const [react, setReact] = useState<PetPose | null>(null);
+  const [hop, setHop] = useState(false);
+
+  const trigger = () => {
+    sfx("pet_tap");
+    setReact("celebrate");
+    setHop(true);
+    window.setTimeout(() => setHop(false), 480);
+    window.setTimeout(() => setReact(null), 900);
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={trigger}
+      onMouseEnter={() => {
+        setReact("love");
+        sfx("pet_tap");
+      }}
+      onMouseLeave={() => setReact(null)}
+      aria-label={`Sapa pet ${label}`}
+      className={cn(
+        "relative z-20 size-[74px] shrink-0 cursor-pointer border-0 bg-transparent p-0 transition-transform duration-150 hover:-translate-y-1 hover:scale-105 sm:size-[92px] lg:size-[104px]",
+        hop && "animate-hop"
+      )}
+    >
+      <PetSprite
+        type={type}
+        stage={1}
+        pose={react ?? "cheer"}
+        idleOffsetMs={offsetMs}
+        idleIntensity="subtle"
+        className="size-full"
+        label={label}
+      />
+    </button>
+  );
+}
+
+function HeroCast() {
+  return (
+    <div className="relative mx-auto flex w-full max-w-[440px] items-end justify-center px-2 pb-3 pt-4">
+      {/* Bayangan lantai lembut agar karakter & pet berpijak rapi tanpa menabrak teks */}
+      <div
+        className="pointer-events-none absolute inset-x-4 bottom-1 z-0 h-5 rounded-full"
+        style={{ background: "radial-gradient(closest-side, rgba(9, 32, 109, 0.2), transparent)" }}
+        aria-hidden
+      />
+      <div className="relative z-10 flex items-end justify-center gap-1 sm:gap-2">
+        <HeroPet type="cat" label="Kucing Hiu" offsetMs={400} />
+        <Researcher
+          kind="boy"
+          mood="happy"
+          interactive
+          idleOffsetMs={0}
+          idleIntensity="subtle"
+          className="relative z-10 -mx-2 h-[156px] w-[112px] shrink-0 sm:h-[205px] sm:w-[148px] lg:h-[228px] lg:w-[164px]"
+        />
+        <Researcher
+          kind="girl"
+          mood="happy"
+          interactive
+          idleOffsetMs={1400}
+          idleIntensity="subtle"
+          className="relative z-10 -mx-2 h-[156px] w-[112px] shrink-0 sm:h-[205px] sm:w-[148px] lg:h-[228px] lg:w-[164px]"
+        />
+        <HeroPet type="fox" label="Rubah" offsetMs={2100} />
+      </div>
+    </div>
+  );
 }
 
 /* ==================== 1. BERANDA PUBLIK (/) ==================== */
@@ -291,12 +364,8 @@ export function PublicHomePage() {
             )}
           </div>
 
-          <div className="relative z-10 flex flex-col items-center justify-center">
-            <div className="flex items-end justify-center gap-2">
-              <Researcher kind="boy" mood="happy" interactive className="h-[180px] w-auto sm:h-[220px] animate-breathe" />
-              <Mascot mood="happy" interactive className="h-[96px] w-auto sm:h-[115px] animate-pet-bob" />
-              <Researcher kind="girl" mood="happy" interactive className="h-[180px] w-auto sm:h-[220px] animate-breathe" />
-            </div>
+          <div className="relative z-10 flex flex-col items-center justify-end pt-2 sm:pt-4">
+            <HeroCast />
           </div>
         </section>
 
