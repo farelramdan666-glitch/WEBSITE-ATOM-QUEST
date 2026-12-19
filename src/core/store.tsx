@@ -135,7 +135,7 @@ interface Ctx {
   loginTeacherWithGoogle: () => Promise<"ok" | "pending" | "redirect">;
   logoutStudent: () => Promise<void>;
   completeClassStep: (kodeKelas: string, absen: number, kelasDoc: KelasDoc) => Promise<AccessStage>;
-  selectCharacterStep: (character: Character) => void;
+  selectCharacterStep: (character: Character, displayName?: string) => void;
   completeNamaPetStep: (displayName: string, petType: PetType, petName: string) => void;
   linkLegacyProgress: () => void;
   dismissLegacyPrompt: () => void;
@@ -635,14 +635,31 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const selectCharacterStep = useCallback(
-    (character: Character) => {
+    (character: Character, displayName?: string) => {
       const curAcc = accountRef.current;
       if (!curAcc) return;
+      const cleanedName = displayName ? cleanName(displayName, 20) : "";
+      const nextAuth = cleanedName
+        ? { ...curAcc.auth, displayName: cleanedName }
+        : curAcc.auth;
       const nextStage: AccessStage = curAcc.stage === "siap" ? "siap" : "karakter_dipilih";
       const updatedUser = curAcc.userData
-        ? { ...curAcc.userData, profile: { ...curAcc.userData.profile, character } }
+        ? {
+            ...curAcc.userData,
+            profile: {
+              ...curAcc.userData.profile,
+              character,
+              ...(cleanedName ? { name: cleanedName } : {}),
+            },
+          }
         : undefined;
-      persistAccount({ ...curAcc, character, stage: nextStage, userData: updatedUser });
+      persistAccount({
+        ...curAcc,
+        auth: nextAuth,
+        character,
+        stage: nextStage,
+        userData: updatedUser,
+      });
     },
     [persistAccount]
   );

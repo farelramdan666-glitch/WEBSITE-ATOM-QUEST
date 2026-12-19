@@ -42,33 +42,6 @@ export function GoogleLogoSvg({ className = "size-5" }: { className?: string }) 
   );
 }
 
-function StepPill({ step }: { step: 2 | 3 | 4 }) {
-  const steps = ["1. Login", "2. Kelas & Absen", "3. Karakter", "4. Nama & Pet"];
-  return (
-    <ol aria-label="Langkah masuk siswa" className="mb-5 flex flex-wrap items-center justify-center gap-2 text-xs font-bold">
-      {steps.map((label, i) => {
-        const idx = i + 1;
-        const done = idx < step;
-        const now = idx === step;
-        return (
-          <li
-            key={label}
-            className={cn(
-              "rounded-full border px-3 py-1 font-display transition-colors",
-              done && "border-[var(--success)] bg-[var(--bg-success-soft)] text-[var(--text-success-soft)]",
-              now && "border-[var(--min-primary)] bg-[var(--min-tab-active-bg)] text-[var(--min-tab-active-text)]",
-              !done && !now && "border-[var(--min-border)] bg-[var(--min-surface)] text-[var(--min-muted)]"
-            )}
-          >
-            {done ? "✓ " : ""}
-            {label}
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
 export function stageToRoute(stage: AccessStage): string {
   switch (stage) {
     case "anonim":
@@ -572,21 +545,19 @@ export function KelasCodePage() {
   };
 
   return (
-    <div className="relative flex min-h-dvh flex-col items-center justify-center px-4 py-8">
+    <div className="relative flex min-h-dvh flex-col items-center justify-center px-4 py-8 sm:px-6 sm:py-10">
       <MinimalAtomicBg variant="home" />
-      <div className="relative z-10 w-full max-w-md space-y-4">
-        <StepPill step={2} />
-
-        <div className="min-card p-6 sm:p-7">
+      <div className="animate-page relative z-10 w-full max-w-xl">
+        <div className="min-card p-6 sm:p-9">
           {/* Info akun Google aktif */}
-          <div className="mb-5 flex items-center justify-between gap-3 rounded-xl border border-[var(--min-border)] bg-[var(--min-surface-alt)] px-3.5 py-2.5">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <span className="min-icon-box size-9 shrink-0 !rounded-full font-display font-bold">
+          <div className="mb-6 flex items-center justify-between gap-3 rounded-2xl border border-[var(--min-border)] bg-[var(--min-surface-alt)] px-4 py-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="min-icon-box size-10 shrink-0 !rounded-full font-display text-base font-bold">
                 {account.auth.displayName.charAt(0).toUpperCase()}
               </span>
               <div className="min-w-0">
-                <p className="truncate font-display text-sm font-bold text-[var(--min-text)]">{account.auth.displayName}</p>
-                <p className="truncate text-xs font-semibold text-[var(--min-muted)]">{account.auth.email}</p>
+                <p className="truncate font-display text-base font-bold text-[var(--min-text)]">{account.auth.displayName}</p>
+                <p className="truncate text-xs font-semibold text-[var(--min-muted)] sm:text-sm">{account.auth.email}</p>
               </div>
             </div>
             <button
@@ -595,21 +566,21 @@ export function KelasCodePage() {
                 await logoutStudent();
                 go("/");
               }}
-              className="min-btn min-btn-ghost !min-h-[36px] shrink-0 !px-2.5 !text-xs !text-[var(--danger)]"
+              className="min-btn min-btn-ghost !min-h-[38px] shrink-0 !px-3 !text-xs !text-[var(--danger)] sm:!text-sm"
             >
-              <LogOut className="size-3.5" /> Keluar
+              <LogOut className="size-4" /> Keluar
             </button>
           </div>
 
-          <h1 className="font-display text-2xl font-bold text-[var(--min-text)]">Data Kelas Siswa</h1>
-          <p className="mt-1 text-xs font-semibold text-[var(--min-muted)]">Belum punya kode kelas? Minta kode kelas ke gurumu.</p>
+          <h1 className="font-display text-2xl font-bold text-[var(--min-text)] sm:text-3xl">Data Kelas Siswa</h1>
+          <p className="mt-1.5 text-sm font-semibold text-[var(--min-muted)]">Belum punya kode kelas? Minta kode kelas ke gurumu.</p>
 
-          {/* Langkah 1: Kode Kelas */}
-          <form onSubmit={handleVerifyKode} className="mt-4 space-y-3">
-            <label htmlFor="kode-kelas-input" className="block font-display text-sm font-bold text-[var(--min-text)]">
+          {/* Kode Kelas */}
+          <form onSubmit={handleVerifyKode} className="mt-5 space-y-3">
+            <label htmlFor="kode-kelas-input" className="block font-display text-base font-bold text-[var(--min-text)]">
               Kode Kelas
             </label>
-            <div className="flex flex-col gap-2 sm:flex-row">
+            <div className="flex flex-col gap-2.5 sm:flex-row">
               <input
                 id="kode-kelas-input"
                 value={kodeInput}
@@ -620,10 +591,10 @@ export function KelasCodePage() {
                 }}
                 maxLength={16}
                 placeholder="Contoh: KMA-7G4P"
-                className="min-input uppercase tracking-wider disabled:opacity-65"
+                className="min-input !min-h-[52px] !text-base font-bold uppercase tracking-wider disabled:opacity-65 sm:!text-lg"
               />
               {!verifiedKelas ? (
-                <button type="submit" disabled={!canVerify} className="min-btn min-btn-primary shrink-0">
+                <button type="submit" disabled={!canVerify} className="min-btn min-btn-primary !min-h-[52px] shrink-0 !px-6 !text-base">
                   {busyVerify ? "Cek..." : secLeft > 0 ? `${secLeft}s` : "Verifikasi"}
                 </button>
               ) : (
@@ -633,33 +604,33 @@ export function KelasCodePage() {
                     setVerifiedKelas(null);
                     setErrKode("");
                   }}
-                  className="min-btn min-btn-secondary shrink-0"
+                  className="min-btn min-btn-secondary !min-h-[52px] shrink-0 !px-5 !text-base"
                 >
                   Ubah
                 </button>
               )}
             </div>
             {errKode && (
-              <p role="alert" className="rounded-xl bg-[var(--bg-danger-soft)] px-3 py-2 text-xs font-bold text-[var(--text-danger-soft)]">
+              <p role="alert" className="rounded-xl bg-[var(--bg-danger-soft)] px-3.5 py-2.5 text-sm font-bold text-[var(--text-danger-soft)]">
                 {errKode}
               </p>
             )}
           </form>
 
-          {/* Langkah 2: Nomor Absen setelah Kode Kelas lulus */}
+          {/* Nomor Absen setelah Kode Kelas lulus */}
           {verifiedKelas && (
-            <form onSubmit={handleConfirmAbsen} className="animate-pop mt-5 space-y-4 border-t border-[var(--min-border)] pt-4">
-              <div className="flex items-center gap-2 rounded-xl bg-[var(--bg-success-soft)] px-3.5 py-2 text-sm font-bold text-[var(--text-success-soft)]">
-                <Check className="size-4 shrink-0" aria-hidden />
+            <form onSubmit={handleConfirmAbsen} className="animate-pop mt-6 space-y-4 border-t border-[var(--min-border)] pt-5">
+              <div className="flex items-center gap-2.5 rounded-xl bg-[var(--bg-success-soft)] px-4 py-2.5 text-sm font-bold text-[var(--text-success-soft)] sm:text-base">
+                <Check className="size-5 shrink-0" aria-hidden />
                 <span>
                   {verifiedKelas.nama} ({verifiedKelas.kodeKelas})
                 </span>
               </div>
 
               {legacyCandidate && (
-                <div className="rounded-xl border border-amber-300/70 bg-[var(--bg-warn-soft)] p-3 text-xs font-semibold text-[var(--text-warn-soft)]">
+                <div className="rounded-xl border border-amber-300/70 bg-[var(--bg-warn-soft)] p-3.5 text-xs font-semibold text-[var(--text-warn-soft)] sm:text-sm">
                   <p className="font-bold">Ditemukan progres lama: {legacyCandidate.profile.name} (Lv {levelFromXp(legacyCandidate.stats.xp)})</p>
-                  <div className="mt-2 flex flex-wrap gap-2">
+                  <div className="mt-2.5 flex flex-wrap gap-2">
                     <Button size="sm" variant="gold" onClick={() => linkLegacyProgress()}>
                       Tautkan Progres
                     </Button>
@@ -671,7 +642,7 @@ export function KelasCodePage() {
               )}
 
               <div>
-                <label htmlFor="absen-input" className="block font-display text-sm font-bold text-[var(--min-text)]">
+                <label htmlFor="absen-input" className="block font-display text-base font-bold text-[var(--min-text)]">
                   Nomor Absen
                 </label>
                 <input
@@ -685,18 +656,18 @@ export function KelasCodePage() {
                     if (errAbsen) setErrAbsen("");
                   }}
                   placeholder="1–999"
-                  className="min-input mt-1 text-base font-bold"
+                  className="min-input mt-1.5 !min-h-[52px] !text-lg font-bold"
                 />
                 {errAbsen && (
-                  <p role="alert" className="mt-1.5 rounded-xl bg-[var(--bg-danger-soft)] px-3 py-2 text-xs font-bold text-[var(--text-danger-soft)]">
+                  <p role="alert" className="mt-2 rounded-xl bg-[var(--bg-danger-soft)] px-3.5 py-2.5 text-sm font-bold text-[var(--text-danger-soft)]">
                     {errAbsen}
                   </p>
                 )}
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-1">
-                <button type="submit" disabled={!absenValid || busySave} className="min-btn min-btn-primary w-full sm:w-auto">
-                  {busySave ? "Menyimpan..." : "Lanjutkan"}
+                <button type="submit" disabled={!absenValid || busySave} className="min-btn min-btn-primary !min-h-[52px] w-full !px-7 !text-base sm:w-auto">
+                  {busySave ? "Menyimpan..." : "Lanjut"} <ArrowRight className="size-4" />
                 </button>
               </div>
             </form>
@@ -707,234 +678,353 @@ export function KelasCodePage() {
   );
 }
 
-/* ==================== 3. PILIH KARAKTER (/karakter) — TANPA KOTAK/KARTU ==================== */
+/* ==================== 3. PILIH KARAKTER -> ZOOM + NAMA (/karakter) ==================== */
 export function KarakterPage() {
   const { account, selectCharacterStep } = useApp();
-  const [selected, setSelected] = useState<Character | null>(account?.character ?? null);
+  const [selected, setSelected] = useState<Character | null>(null);
+  const [charName, setCharName] = useState(() => cleanName(account?.auth.displayName || "", 20));
+  const [nameErr, setNameErr] = useState("");
 
   if (!account) return null;
 
-  const handleNext = () => {
+  const fallbackName =
+    cleanName(account.auth.displayName || "", 20) ||
+    (selected === "girl" ? "Peneliti Cewek" : "Peneliti Cowok");
+
+  const handleConfirm = (e: React.FormEvent) => {
+    e.preventDefault();
     if (!selected) return;
-    sfx("click");
-    selectCharacterStep(selected);
+    const rawTrimmed = charName.trim();
+    const cleaned = cleanName(charName, 20);
+    if (rawTrimmed.length > 0 && cleaned.length < 2) {
+      setNameErr("Nama minimal 2 huruf, atau kosongkan untuk memakai nama default.");
+      sfx("wrong");
+      return;
+    }
+    const finalName = cleaned.length >= 2 ? cleaned : fallbackName;
+    setNameErr("");
+    sfx("name_saved");
+    selectCharacterStep(selected, finalName);
     go("/nama-pet");
   };
 
   return (
-    <div className="relative flex min-h-dvh flex-col items-center justify-center overflow-x-hidden px-4 py-8 text-center">
+    <div className="relative flex min-h-dvh flex-col items-center justify-center overflow-x-hidden px-4 py-6 sm:px-6 sm:py-10">
       <MinimalAtomicBg variant="home" />
-      <div className="animate-page relative z-10 w-full max-w-4xl">
-        <StepPill step={3} />
-        <h1 className="font-display text-3xl font-bold text-[var(--min-text)] sm:text-4xl">
-          Pilih Karakter
-        </h1>
-        <p className="mt-1 text-sm font-semibold text-[var(--min-muted)]">
-          {account.kodeKelas} · Absen {account.absen}
-        </p>
+      <div className="animate-page relative z-10 w-full max-w-5xl">
+        <div className="min-card overflow-hidden p-6 sm:p-10">
+          {!selected ? (
+            <div className="text-center">
+              <h1 className="font-display text-3xl font-bold text-[var(--min-text)] sm:text-4xl">
+                Pilih Karaktermu
+              </h1>
+              <p className="mt-1.5 text-sm font-semibold text-[var(--min-muted)] sm:text-base">
+                Klik karakter untuk memilih dan memberi nama
+              </p>
 
-        {/* Karakter tampil langsung di latar, tanpa kotak/frame */}
-        <div className="my-8 flex items-end justify-center gap-8 sm:gap-16">
-          {(["boy", "girl"] as Character[]).map((c) => {
-            const active = selected === c;
-            const dimmed = selected !== null && !active;
-            return (
-              <button
-                key={c}
-                type="button"
-                onClick={() => {
-                  sfx("click");
-                  setSelected(c);
-                }}
-                aria-pressed={active}
-                aria-label={c === "boy" ? "Pilih peneliti cowok" : "Pilih peneliti cewek"}
-                className={cn(
-                  "group relative flex cursor-pointer flex-col items-center bg-transparent p-1 transition-transform duration-500 ease-out",
-                  active ? "scale-110 z-10" : dimmed ? "scale-90" : "hover:scale-105"
-                )}
-              >
-                {active && (
-                  <span
-                    aria-hidden
-                    className="pointer-events-none absolute inset-x-0 bottom-10 top-4 rounded-full blur-2xl"
-                    style={{ background: "var(--min-atom-glow)" }}
-                  />
-                )}
+              <div className="mt-8 grid grid-cols-2 gap-4 sm:gap-8">
+                {(["boy", "girl"] as Character[]).map((c, idx) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => {
+                      sfx("ui_click");
+                      setNameErr("");
+                      setSelected(c);
+                    }}
+                    aria-label={c === "boy" ? "Pilih peneliti cowok" : "Pilih peneliti cewek"}
+                    className="group relative flex cursor-pointer flex-col items-center justify-end rounded-3xl border border-[var(--min-border)] bg-[var(--min-surface-alt)]/70 px-3 pb-6 pt-8 transition-all duration-300 ease-out hover:-translate-y-1.5 hover:scale-[1.02] hover:border-[var(--min-primary)]/50 hover:bg-[var(--min-surface)] hover:shadow-[0_18px_36px_rgba(9,32,109,0.12)] sm:px-6 sm:pb-8 sm:pt-10"
+                  >
+                    <span
+                      aria-hidden
+                      className="pointer-events-none absolute inset-x-6 bottom-16 top-8 rounded-full opacity-0 blur-2xl transition-opacity duration-300 group-hover:opacity-70"
+                      style={{ background: "var(--min-atom-glow)" }}
+                    />
+                    <Researcher
+                      kind={c}
+                      mood="normal"
+                      idleOffsetMs={idx === 0 ? 500 : 1900}
+                      groundShadow
+                      className="relative z-10 h-[220px] w-auto transition-transform duration-300 group-hover:scale-105 sm:h-[310px] lg:h-[350px]"
+                    />
+                    <span className="relative z-10 mt-5 inline-flex items-center gap-2 rounded-full bg-[var(--min-surface)] px-5 py-2 font-display text-sm font-bold text-[var(--min-text)] shadow-sm ring-1 ring-[var(--min-border)] transition-colors group-hover:bg-[var(--min-primary)] group-hover:text-white group-hover:ring-transparent sm:text-base">
+                      {c === "boy" ? "Peneliti Cowok" : "Peneliti Cewek"}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <form
+              key={selected}
+              onSubmit={handleConfirm}
+              className="animate-pop grid items-center gap-8 md:grid-cols-[1.05fr_1fr] md:gap-10"
+            >
+              {/* Zoom-in karakter terpilih */}
+              <div className="relative flex flex-col items-center justify-center rounded-3xl bg-gradient-to-b from-[var(--min-surface-alt)]/90 to-[var(--min-surface-alt)]/40 px-6 py-8 sm:py-10">
                 <span
                   aria-hidden
-                  className={cn(
-                    "pointer-events-none absolute bottom-8 h-4 w-28 rounded-full blur-md transition-opacity duration-300",
-                    active ? "opacity-50" : "opacity-20"
-                  )}
-                  style={{ background: "rgba(9, 32, 109, 0.4)" }}
+                  className="pointer-events-none absolute inset-6 rounded-full blur-3xl"
+                  style={{ background: "var(--min-atom-glow)" }}
                 />
                 <Researcher
-                  kind={c}
-                  mood={active ? "happy" : "normal"}
-                  className={cn(
-                    "relative z-10 h-[min(38vh,280px)] w-auto max-[719px]:h-[28vh] animate-breathe transition-opacity duration-500",
-                    dimmed && "opacity-45 group-hover:opacity-80"
-                  )}
+                  kind={selected}
+                  mood="happy"
+                  interactive
+                  idleOffsetMs={400}
+                  groundShadow
+                  className="relative z-10 h-[270px] w-auto transition-transform duration-500 ease-out sm:h-[360px] lg:h-[400px]"
                 />
-                <span
-                  className={cn(
-                    "relative z-10 mt-3 rounded-full px-3.5 py-1 font-display text-xs font-bold transition-colors",
-                    active ? "bg-[var(--min-primary)] text-white" : "text-[var(--min-muted)]"
-                  )}
-                >
-                  {c === "boy" ? "Cowok" : "Cewek"}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+              </div>
 
-        <div className="flex flex-wrap items-center justify-center gap-3">
-          <button type="button" onClick={() => go("/kode-kelas?ganti=1")} className="min-btn min-btn-secondary">
-            <ArrowLeft className="size-4" /> Kembali
-          </button>
-          <button type="button" disabled={!selected} onClick={handleNext} className="min-btn min-btn-primary">
-            Lanjutkan <ArrowRight className="size-4" />
-          </button>
+              {/* Input nama karakter + aksi */}
+              <div className="flex flex-col justify-center space-y-5 text-left">
+                <div>
+                  <span className="inline-flex items-center rounded-full bg-[var(--min-tab-active-bg)] px-3.5 py-1 font-display text-xs font-bold text-[var(--min-tab-active-text)] sm:text-sm">
+                    {selected === "boy" ? "Peneliti Cowok" : "Peneliti Cewek"}
+                  </span>
+                  <h1 className="mt-3 font-display text-3xl font-bold text-[var(--min-text)] sm:text-4xl">
+                    Beri Nama Karaktermu
+                  </h1>
+                  <p className="mt-1.5 text-sm font-semibold text-[var(--min-muted)] sm:text-base">
+                    Nama ini akan tampil di profil dan papan belajarmu.
+                  </p>
+                </div>
+
+                <div>
+                  <label htmlFor="char-name-input" className="block font-display text-base font-bold text-[var(--min-text)]">
+                    Nama Karakter
+                  </label>
+                  <input
+                    id="char-name-input"
+                    value={charName}
+                    maxLength={20}
+                    autoFocus
+                    onChange={(e) => {
+                      setCharName(e.target.value);
+                      if (nameErr) setNameErr("");
+                    }}
+                    placeholder={`Default: ${fallbackName}`}
+                    className="min-input mt-2 !min-h-[54px] !text-lg font-bold"
+                  />
+                  {nameErr ? (
+                    <p role="alert" className="mt-2 rounded-xl bg-[var(--bg-danger-soft)] px-3.5 py-2 text-xs font-bold text-[var(--text-danger-soft)] sm:text-sm">
+                      {nameErr}
+                    </p>
+                  ) : (
+                    <p className="mt-2 text-xs font-semibold text-[var(--min-muted)] sm:text-sm">
+                      Kosongkan jika ingin memakai nama default: <span className="text-[var(--min-text)]">{fallbackName}</span>
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:items-center">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sfx("nav_switch");
+                      setSelected(null);
+                      setNameErr("");
+                    }}
+                    className="min-btn min-btn-secondary !min-h-[52px] !px-5 !text-base"
+                  >
+                    <ArrowLeft className="size-4" /> Ganti Karakter
+                  </button>
+                  <button
+                    type="submit"
+                    className="min-btn min-btn-primary !min-h-[52px] flex-1 !px-6 !text-base"
+                  >
+                    <span>Lanjut</span> <ArrowRight className="size-4" />
+                  </button>
+                </div>
+              </div>
+            </form>
+          )}
         </div>
       </div>
     </div>
   );
 }
 
-/* ==================== 4. NAMA PANGGILAN & PILIH PET (/nama-pet) — TELUR TANPA KOTAK ==================== */
+/* ==================== 4. PILIH TELUR PET -> ZOOM + NAMA (/nama-pet) ==================== */
 const PETS: PetType[] = ["fox", "bunny", "cat", "penguin"];
 
 export function NamaPetPage() {
   const { account, completeNamaPetStep, notify } = useApp();
-  const [name, setName] = useState(() => cleanName(account?.auth.displayName || "", 20));
-  const [selectedPet, setSelectedPet] = useState<PetType | null>(account?.petType ?? null);
+  const [selectedPet, setSelectedPet] = useState<PetType | null>(null);
   const [petName, setPetName] = useState("");
   const [submitted, setSubmitted] = useState(false);
 
   if (!account || !account.character) return null;
 
-  const cleanedName = cleanName(name, 20);
-  const nameOk = cleanedName.length >= 2;
-  const canStart = nameOk && selectedPet !== null && !submitted;
+  const finalCharName =
+    cleanName(account.auth.displayName || "", 20) ||
+    (account.character === "girl" ? "Peneliti Cewek" : "Peneliti Cowok");
 
   const handleFinish = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!canStart || !selectedPet) return;
+    if (!selectedPet || submitted) return;
     setSubmitted(true);
-    sfx("click");
-    completeNamaPetStep(cleanedName, selectedPet, petName);
-    notify("ok", `Selamat datang, ${cleanedName}!`);
+    const finalPet = cleanName(petName, 16) || defaultPetName(selectedPet);
+    sfx("login_success");
+    completeNamaPetStep(finalCharName, selectedPet, finalPet);
+    notify("ok", `Selamat datang, ${finalCharName}!`);
     go("/home");
   };
 
   return (
-    <div className="relative flex min-h-dvh flex-col items-center justify-center overflow-x-hidden px-4 py-8 text-center">
+    <div className="relative flex min-h-dvh flex-col items-center justify-center overflow-x-hidden px-4 py-6 sm:px-6 sm:py-10">
       <MinimalAtomicBg variant="pet" />
-      <form onSubmit={handleFinish} className="animate-page relative z-10 w-full max-w-4xl space-y-6">
-        <StepPill step={4} />
-        <h1 className="font-display text-3xl font-bold text-[var(--min-text)] sm:text-4xl">
-          Nama &amp; Pilih Pet
-        </h1>
+      <div className="animate-page relative z-10 w-full max-w-5xl">
+        <div className="min-card overflow-hidden p-6 sm:p-10">
+          {!selectedPet ? (
+            <div className="text-center">
+              <h1 className="font-display text-3xl font-bold text-[var(--min-text)] sm:text-4xl">
+                Pilih Telur Pet
+              </h1>
+              <p className="mt-1.5 text-sm font-semibold text-[var(--min-muted)] sm:text-base">
+                Pilih satu telur untuk menemanimu belajar struktur atom
+              </p>
 
-        {/* Nama panggilan ringkas */}
-        <div className="min-card mx-auto flex max-w-md flex-col gap-2 p-5 text-left">
-          <label htmlFor="nickname-input" className="font-display text-sm font-bold text-[var(--min-text)]">
-            Nama Panggilan
-          </label>
-          <input
-            id="nickname-input"
-            value={name}
-            maxLength={20}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Minimal 2 huruf"
-            className="min-input"
-          />
-          {!nameOk && (
-            <p className="text-xs font-semibold text-[var(--danger)]">Minimal 2 huruf.</p>
-          )}
-        </div>
-
-        {/* Pilih Telur Pet langsung di latar tanpa frame/kotak */}
-        <div className="space-y-4">
-          <p className="font-display text-base font-bold text-[var(--min-text)]">Pilih Telur Pet</p>
-          <div className="flex flex-wrap items-end justify-center gap-6 sm:gap-10">
-            {PETS.map((p) => {
-              const active = selectedPet === p;
-              const dimmed = selectedPet !== null && !active;
-              return (
-                <button
-                  key={p}
-                  type="button"
-                  onClick={() => {
-                    sfx("click");
-                    setSelectedPet(p);
-                  }}
-                  aria-pressed={active}
-                  aria-label={`Telur ${PET_LABEL[p]}`}
-                  className={cn(
-                    "group relative flex w-[112px] cursor-pointer flex-col items-center bg-transparent p-1 transition-transform duration-300 sm:w-[134px]",
-                    active ? "scale-110" : dimmed ? "scale-95" : "hover:scale-105"
-                  )}
-                >
-                  {active && (
+              <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-4 sm:gap-6">
+                {PETS.map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => {
+                      sfx("pet_tap");
+                      setPetName("");
+                      setSelectedPet(p);
+                    }}
+                    aria-label={`Pilih telur ${PET_LABEL[p]}`}
+                    className="group relative flex cursor-pointer flex-col items-center justify-end rounded-3xl border border-[var(--min-border)] bg-[var(--min-surface-alt)]/70 px-3 pb-5 pt-7 transition-all duration-300 ease-out hover:-translate-y-1.5 hover:scale-[1.03] hover:border-[var(--min-gold)]/70 hover:bg-[var(--min-surface)] hover:shadow-[0_18px_34px_rgba(9,32,109,0.12)] sm:px-4 sm:pb-6 sm:pt-8"
+                  >
                     <span
                       aria-hidden
-                      className="pointer-events-none absolute inset-1 rounded-full blur-xl"
+                      className="pointer-events-none absolute inset-4 rounded-full opacity-0 blur-2xl transition-opacity duration-300 group-hover:opacity-65"
                       style={{ background: "rgba(245, 166, 35, 0.28)" }}
                     />
-                  )}
+                    <div className="relative flex w-full flex-col items-center">
+                      <Pet
+                        type={p}
+                        stage={0}
+                        className="relative z-10 h-[126px] w-full transition-transform duration-300 group-hover:scale-108 sm:h-[158px] lg:h-[176px]"
+                        label={`Telur ${PET_LABEL[p]}`}
+                      />
+                      <span
+                        aria-hidden
+                        className="pointer-events-none -mt-3 h-3 w-[68%] rounded-full blur-[5px]"
+                        style={{ background: "radial-gradient(ellipse at center, rgba(15,38,94,0.38) 0%, rgba(15,38,94,0) 75%)" }}
+                      />
+                    </div>
+                    <span className="relative z-10 mt-4 rounded-full bg-[var(--min-surface)] px-4 py-1.5 font-display text-sm font-bold text-[var(--min-text)] shadow-sm ring-1 ring-[var(--min-border)] transition-colors group-hover:bg-[var(--min-gold)] group-hover:text-[#09206d] group-hover:ring-transparent sm:text-base">
+                      {PET_LABEL[p]}
+                    </span>
+                  </button>
+                ))}
+              </div>
+
+              <div className="mt-8 flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => {
+                    sfx("nav_switch");
+                    go("/karakter");
+                  }}
+                  className="min-btn min-btn-secondary !min-h-[48px] !px-5 !text-sm sm:!text-base"
+                >
+                  <ArrowLeft className="size-4" /> Kembali ke Karakter
+                </button>
+              </div>
+            </div>
+          ) : (
+            <form
+              key={selectedPet}
+              onSubmit={handleFinish}
+              className="animate-pop grid items-center gap-8 md:grid-cols-[1fr_1.05fr] md:gap-10"
+            >
+              {/* Zoom-in telur terpilih */}
+              <div className="relative flex flex-col items-center justify-center rounded-3xl bg-gradient-to-b from-[var(--min-surface-alt)]/90 to-[var(--min-surface-alt)]/40 px-6 py-10 sm:py-12">
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute inset-8 rounded-full blur-3xl"
+                  style={{ background: "rgba(245, 166, 35, 0.28)" }}
+                />
+                <div className="relative z-10 flex flex-col items-center">
                   <Pet
-                    type={p}
+                    type={selectedPet}
                     stage={0}
-                    interactive={active}
-                    className={cn(
-                      "relative z-10 h-[min(17vh,120px)] w-full drop-shadow-[0_12px_16px_rgba(9,32,109,0.16)] transition-opacity duration-300",
-                      active && "animate-wobble",
-                      dimmed && "opacity-55 group-hover:opacity-85"
-                    )}
-                    label={`Telur ${PET_LABEL[p]}`}
+                    interactive
+                    className="animate-wobble h-[200px] w-[200px] sm:h-[250px] sm:w-[250px] lg:h-[280px] lg:w-[280px]"
+                    label={`Telur ${PET_LABEL[selectedPet]}`}
                   />
                   <span
-                    className={cn(
-                      "relative z-10 mt-2 rounded-full px-3 py-0.5 font-display text-xs font-bold transition-colors",
-                      active ? "bg-[var(--min-gold)] text-[#09206d]" : "text-[var(--min-muted)]"
-                    )}
-                  >
-                    {PET_LABEL[p]}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+                    aria-hidden
+                    className="pointer-events-none -mt-4 h-4 w-[70%] rounded-full blur-[6px]"
+                    style={{ background: "radial-gradient(ellipse at center, rgba(15,38,94,0.42) 0%, rgba(15,38,94,0) 75%)" }}
+                  />
+                </div>
+              </div>
 
-          {selectedPet && (
-            <div className="mx-auto max-w-xs pt-1">
-              <label htmlFor="pet-nick" className="sr-only">
-                Nama pet (opsional)
-              </label>
-              <input
-                id="pet-nick"
-                value={petName}
-                onChange={(e) => setPetName(e.target.value)}
-                maxLength={16}
-                placeholder={`Nama pet (default: ${defaultPetName(selectedPet)})`}
-                className="min-input text-center text-sm"
-              />
-            </div>
+              {/* Input nama pet + konfirmasi */}
+              <div className="flex flex-col justify-center space-y-5 text-left">
+                <div>
+                  <span className="inline-flex items-center rounded-full bg-[var(--min-gold)]/20 px-3.5 py-1 font-display text-xs font-bold text-[var(--min-text)] sm:text-sm">
+                    Telur {PET_LABEL[selectedPet]}
+                  </span>
+                  <h1 className="mt-3 font-display text-3xl font-bold text-[var(--min-text)] sm:text-4xl">
+                    Beri Nama Pet-mu
+                  </h1>
+                  <p className="mt-1.5 text-sm font-semibold text-[var(--min-muted)] sm:text-base">
+                    Telur ini akan menetas setelah kamu menyelesaikan Materi 1.
+                  </p>
+                </div>
+
+                <div>
+                  <label htmlFor="pet-nick" className="block font-display text-base font-bold text-[var(--min-text)]">
+                    Nama Pet
+                  </label>
+                  <input
+                    id="pet-nick"
+                    value={petName}
+                    onChange={(e) => setPetName(e.target.value)}
+                    maxLength={16}
+                    autoFocus
+                    placeholder={`Default: ${defaultPetName(selectedPet)}`}
+                    className="min-input mt-2 !min-h-[54px] !text-lg font-bold"
+                  />
+                  <p className="mt-2 text-xs font-semibold text-[var(--min-muted)] sm:text-sm">
+                    Kosongkan untuk memakai nama default: <span className="text-[var(--min-text)]">{defaultPetName(selectedPet)}</span>
+                  </p>
+                </div>
+
+                <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:items-center">
+                  <button
+                    type="button"
+                    disabled={submitted}
+                    onClick={() => {
+                      sfx("nav_switch");
+                      setSelectedPet(null);
+                      setPetName("");
+                    }}
+                    className="min-btn min-btn-secondary !min-h-[52px] !px-5 !text-base"
+                  >
+                    <ArrowLeft className="size-4" /> Ganti Telur
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submitted}
+                    className="min-btn min-btn-primary !min-h-[52px] flex-1 !px-6 !text-base"
+                  >
+                    <Sparkles className="size-4" aria-hidden />
+                    <span>{submitted ? "Memproses..." : "Selesai & Masuk Beranda"}</span>
+                  </button>
+                </div>
+              </div>
+            </form>
           )}
         </div>
-
-        <div className="flex flex-wrap items-center justify-center gap-3 pb-4">
-          <button type="button" onClick={() => go("/karakter")} className="min-btn min-btn-secondary">
-            <ArrowLeft className="size-4" /> Kembali
-          </button>
-          <button type="submit" disabled={!canStart} className="min-btn min-btn-primary">
-            <Sparkles className="size-4" aria-hidden />
-            <span>Mulai Belajar</span>
-          </button>
-        </div>
-      </form>
+      </div>
     </div>
   );
 }
