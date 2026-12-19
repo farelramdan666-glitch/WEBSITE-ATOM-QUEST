@@ -127,7 +127,7 @@ export function PetPage() {
       </div>
 
       {tab === "status" && (
-        <div className="pet-stage-room" data-drawer-open={drawerOpen ? "true" : "false"}>
+        <div className="pet-stage-room animate-page" data-drawer-open={drawerOpen ? "true" : "false"}>
           {/* Layer belakang: BG ruang kapsul biru */}
           <img
             src="/aset-asli/bg-pet-room.jpg"
@@ -137,9 +137,9 @@ export function PetPage() {
           />
           <div className="pet-stage-overlay" aria-hidden />
 
-          <div className="pet-stage-content grid items-center gap-5 p-4 sm:p-6 lg:min-h-[540px] lg:grid-cols-[minmax(0,250px)_minmax(0,1fr)_minmax(0,260px)] lg:gap-6">
+          <div className="pet-stage-content grid items-center gap-5 p-4 sm:p-6 lg:min-h-[470px] lg:grid-cols-[minmax(0,255px)_minmax(0,1fr)_minmax(0,265px)] lg:gap-6">
             {/* KIRI: Aksi cepat + Inventori + 3 Makanan */}
-            <section aria-label="Aksi pet" className="pet-glass-panel order-3 space-y-3.5 p-4 lg:order-1">
+            <section aria-label="Aksi pet" className="pet-glass-panel order-3 space-y-4 p-4 sm:p-5 lg:order-1">
               <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-1">
                 {stage === 0 && (
                   <button
@@ -207,13 +207,13 @@ export function PetPage() {
               </div>
             </section>
 
-            {/* TENGAH: Pet besar berdiri di atas lingkaran kapsul */}
-            <section aria-label="Pet" className="order-1 flex flex-col items-center justify-end py-2 lg:order-2 lg:py-4">
-              <p key={line} role="status" className="pet-bubble animate-pop mb-2 max-w-[280px] text-center">
+            {/* TENGAH: Pet / Telur proporsional berdiri di ring lantai kapsul dengan ruang napas lega */}
+            <section aria-label="Pet" className="order-1 flex flex-col items-center justify-center py-3 sm:py-4 lg:order-2 lg:py-5">
+              <p key={line} role="status" className="pet-bubble animate-pop mb-3 max-w-[260px] text-center">
                 {line}
               </p>
 
-              <div className="relative flex w-full justify-center">
+              <div className="relative flex w-full justify-center py-1">
                 {burst && (
                   <div key={`fx-${burst.id}`} className="pointer-events-none absolute inset-x-0 -top-2 z-10 flex flex-col items-center gap-1" aria-hidden>
                     <span className="text-3xl" style={{ animation: "floatUp 1.3s ease-out both" }}>
@@ -238,38 +238,48 @@ export function PetPage() {
                   onPointerLeave={cancelLongPress}
                   onPointerCancel={cancelLongPress}
                   aria-label={stage === 0 ? `Ketuk telur ${d.pet.name}` : `Ketuk atau tahan untuk mengelus ${d.pet.name}`}
-                  className={cn(
-                    "group relative block size-[min(76vw,300px)] cursor-pointer select-none border-0 bg-transparent p-0 transition-transform duration-150 hover:scale-[1.03] active:scale-95 lg:size-[clamp(340px,56vh,460px)]",
-                    hop && "animate-hop"
-                  )}
+                  className="group relative block size-[min(56vw,224px)] cursor-pointer select-none border-0 bg-transparent p-0 transition-transform duration-150 hover:scale-[1.03] active:scale-95 lg:size-[clamp(210px,34vh,286px)]"
                 >
-                  <span className="pet-floor pointer-events-none absolute inset-x-[10%] bottom-0 h-7 rounded-full" aria-hidden />
-                  <PetSprite
-                    type={d.pet.type}
-                    stage={stage}
-                    pose={pose ?? (tired ? "sad" : "cheer")}
-                    equipped={d.pet.equipped}
-                    tired={tired && mood !== "happy"}
-                    className="size-full"
-                    label={d.pet.name}
+                  {/* Ground contact shadow menyatu di ring lantai, ikut mengecil saat memantul */}
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "pointer-events-none absolute inset-x-[16%] bottom-[6px] z-0 h-4 rounded-full blur-[2px] transition-all duration-200",
+                      hop ? "scale-x-75 opacity-35" : "scale-x-100 opacity-95"
+                    )}
+                    style={{
+                      background:
+                        "radial-gradient(closest-side, rgba(9, 32, 109, 0.34), rgba(9, 32, 109, 0.12) 60%, transparent 100%)",
+                    }}
                   />
+                  <div className={cn("relative z-10 size-full", hop && "animate-hop")}>
+                    <PetSprite
+                      type={d.pet.type}
+                      stage={stage}
+                      pose={pose ?? (tired ? "sad" : "cheer")}
+                      equipped={d.pet.equipped}
+                      tired={tired && mood !== "happy"}
+                      className="size-full"
+                      label={d.pet.name}
+                    />
+                  </div>
                 </button>
               </div>
 
-              <div className="pet-glass-panel mt-3 flex flex-col items-center px-5 py-2.5">
+              <div className="pet-glass-panel mt-3 flex flex-col items-center px-5 py-2">
                 <div className="flex items-center justify-center gap-1.5">
-                  <h2 className="font-display text-xl font-bold text-[var(--min-text)] sm:text-2xl">{d.pet.name}</h2>
+                  <h2 className="font-display text-lg font-bold text-[var(--min-text)] sm:text-xl">{d.pet.name}</h2>
                   <button
                     type="button"
                     aria-label="Ganti nama pet"
-                    className="flex size-8 cursor-pointer items-center justify-center rounded-full text-[var(--min-muted)] hover:bg-[var(--min-surface-alt)] hover:text-[var(--min-text)]"
+                    className="flex size-7 cursor-pointer items-center justify-center rounded-full text-[var(--min-muted)] hover:bg-[var(--min-surface-alt)] hover:text-[var(--min-text)]"
                     onClick={() => {
                       sfx("ui_click");
                       setNewName(d.pet.name);
                       setRename(true);
                     }}
                   >
-                    <Pencil className="size-4" aria-hidden />
+                    <Pencil className="size-3.5" aria-hidden />
                   </button>
                 </div>
                 <p className="text-xs font-bold text-[var(--min-link)]">
@@ -280,7 +290,7 @@ export function PetPage() {
             </section>
 
             {/* KANAN: Status bar Kenyang/Senang + strip Lv 1–4 */}
-            <section aria-label="Status & Tahap" className="pet-glass-panel order-2 space-y-4 p-4 lg:order-3">
+            <section aria-label="Status & Tahap" className="pet-glass-panel order-2 space-y-4 p-4 sm:p-5 lg:order-3">
               <div className="space-y-3.5">
                 <Meter icon={<Utensils className="size-4 text-fox" aria-hidden />} label="Kenyang" value={d.pet.hunger} />
                 <Meter icon={<Heart className="size-4 text-[var(--danger)]" aria-hidden />} label="Senang" value={d.pet.happy} />
@@ -321,7 +331,7 @@ export function PetPage() {
       )}
 
       {tab === "shop" && (
-        <div className="mx-auto max-w-3xl" role="tabpanel">
+        <div className="animate-page mx-auto max-w-3xl" role="tabpanel">
           <SectionCard title={`Pet Shop · 🪙 ${d.stats.coins}`}>
             <h3 className="mb-2 font-display text-lg font-bold">Makanan</h3>
             <div className="mb-4 grid gap-3 sm:grid-cols-2">
