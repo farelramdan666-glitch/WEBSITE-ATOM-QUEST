@@ -271,12 +271,15 @@ export function sfx(name: SfxName, opts?: SfxOptions) {
 
 /* ==================== MP3 BGM CROSSFADE PLAYER ==================== */
 
+const BGM_SWITCH_DEBOUNCE_MS = 120;
+
 let musicOn = true;
 let userUnlocked = false;
 let currentTrack: BgmTrack = "main";
 let activeDeck: HTMLAudioElement | null = null;
 let fadingDeck: HTMLAudioElement | null = null;
-let fadeTimer: number | null = null;
+let fadeRaf: number | null = null;
+let switchDebounceTimer: number | null = null;
 let fadeSeq = 0;
 
 function stopDeck(deck: HTMLAudioElement | null) {
@@ -284,15 +287,23 @@ function stopDeck(deck: HTMLAudioElement | null) {
   try {
     deck.pause();
     deck.volume = 0;
+    deck.currentTime = 0;
   } catch {
     // abaikan
   }
 }
 
+function clearSwitchDebounce() {
+  if (switchDebounceTimer !== null) {
+    window.clearTimeout(switchDebounceTimer);
+    switchDebounceTimer = null;
+  }
+}
+
 function clearFade() {
-  if (fadeTimer !== null) {
-    window.clearInterval(fadeTimer);
-    fadeTimer = null;
+  if (fadeRaf !== null) {
+    window.cancelAnimationFrame(fadeRaf);
+    fadeRaf = null;
   }
   if (fadingDeck) {
     stopDeck(fadingDeck);
@@ -316,18 +327,27 @@ function crossfadeTo(track: BgmTrack, durationMs = BGM_CROSSFADE_MS) {
   clearFade();
 
   const outgoing = activeDeck;
+  // Jika deck aktif sudah memutar track yang sama dan sedang berjalan, cukup pastikan volumenya penuh
+  if (outgoing && outgoing.src.endsWith(BGM_FILES[track]) && !outgoing.paused) {
+    outgoing.volume = BGM_VOLUME;
+    return;
+  }
+
   const incoming = createDeck(track);
   fadingDeck = outgoing;
   activeDeck = incoming;
 
   const startVolOut = outgoing ? outgoing.volume : 0;
-  const startTime = performance.now();
 
   void incoming
     .play()
     .then(() => {
-      if (seq !== fadeSeq) {
+      if (seq !== fadeSeq || !musicOn || document.hidden) {
         stopDeck(incoming);
+        if (seq === fadeSeq) {
+          stopDeck(outgoing);
+          fadingDeck = null;
+        }
         return;
       }
       if (durationMs <= 50) {
@@ -336,20 +356,34 @@ function crossfadeTo(track: BgmTrack, durationMs = BGM_CROSSFADE_MS) {
         fadingDeck = null;
         return;
       }
-      fadeTimer = window.setInterval(() => {
+      // Mulai timer ramping tepat saat audio baru benar-benar mulai bermain (hindari lompatan volume)
+      const startTime = performance.now();
+      const step = (now: number) => {
         if (seq !== fadeSeq) return;
-        const t = Math.min(1, (performance.now() - startTime) / durationMs);
-        incoming.volume = Math.min(BGM_VOLUME, BGM_VOLUME * t);
-        if (outgoing) outgoing.volume = Math.max(0, startVolOut * (1 - t));
-        if (t >= 1) {
-          if (fadeTimer !== null) {
-            window.clearInterval(fadeTimer);
-            fadeTimer = null;
-          }
+        if (!musicOn || document.hidden) {
+          fadeRaf = null;
+          stopDeck(outgoing);
+          stopDeck(incoming);
+          fadingDeck = null;
+          return;
+        }
+        const t = Math.min(1, (now - startTime) / durationMs);
+        // Kurva equal-power (sin/cos) agar perpindahan volume terasa halus tanpa penurunan mendadak
+        const inGain = Math.sin(t * Math.PI * 0.5);
+        const outGain = Math.cos(t * Math.PI * 0.5);
+        incoming.volume = Math.min(BGM_VOLUME, BGM_VOLUME * inGain);
+        if (outgoing) outgoing.volume = Math.max(0, startVolOut * outGain);
+
+        if (t < 1) {
+          fadeRaf = window.requestAnimationFrame(step);
+        } else {
+          fadeRaf = null;
+          incoming.volume = BGM_VOLUME;
           stopDeck(outgoing);
           fadingDeck = null;
         }
-      }, 30);
+      };
+      fadeRaf = window.requestAnimationFrame(step);
     })
     .catch(() => {
       // Autoplay diblokir browser -> tunggu interaksi pengguna berikutnya
@@ -363,6 +397,7 @@ function crossfadeTo(track: BgmTrack, durationMs = BGM_CROSSFADE_MS) {
 }
 
 export function startBgm(track?: BgmTrack) {
+  clearSwitchDebounce();
   if (track) currentTrack = track;
   userUnlocked = true;
   if (!musicOn || document.hidden) return;
@@ -384,6 +419,7 @@ export function startBgm(track?: BgmTrack) {
 }
 
 export function stopBgm() {
+  clearSwitchDebounce();
   fadeSeq++;
   clearFade();
   stopDeck(activeDeck);
@@ -391,14 +427,21 @@ export function stopBgm() {
 }
 
 /**
- * Ganti track BGM dengan crossfade halus (~850ms).
- * Tidak melakukan apa-apa bila track sama (klik tombol header / menu umum tidak mengganggu BGM).
+ * Ganti track BGM dengan crossfade halus (~850ms) + debounce singkat 120ms agar perpindahan rute cepat
+ * tidak memicu race condition atau double-play.
  */
 export function setBgmTrack(track: BgmTrack) {
-  if (currentTrack === track) return;
+  if (currentTrack === track && activeDeck && activeDeck.src.endsWith(BGM_FILES[track]) && !activeDeck.paused) {
+    return;
+  }
   currentTrack = track;
+  clearSwitchDebounce();
   if (!musicOn || !userUnlocked || document.hidden) return;
-  crossfadeTo(track, BGM_CROSSFADE_MS);
+  switchDebounceTimer = window.setTimeout(() => {
+    switchDebounceTimer = null;
+    if (!musicOn || !userUnlocked || document.hidden) return;
+    crossfadeTo(currentTrack, BGM_CROSSFADE_MS);
+  }, BGM_SWITCH_DEBOUNCE_MS);
 }
 
 /**

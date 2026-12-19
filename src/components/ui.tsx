@@ -246,10 +246,12 @@ export function ConfirmModal({
 
 export function ToastLayer() {
   const { toasts } = useApp();
-  const visible = toasts.slice(-2);
-  return (
+  const visible = toasts.slice(-3);
+  if (visible.length === 0) return null;
+
+  const layer = (
     <div
-      className="pointer-events-none fixed left-1/2 top-[68px] z-[120] flex w-max max-w-[92vw] -translate-x-1/2 flex-col items-center gap-2 sm:left-auto sm:right-5 sm:top-[76px] sm:translate-x-0 sm:items-end"
+      className="pointer-events-none fixed left-1/2 top-[max(68px,calc(60px+env(safe-area-inset-top)))] z-[120] flex w-[min(92vw,380px)] -translate-x-1/2 flex-col items-center gap-2.5 sm:left-auto sm:right-5 sm:top-[78px] sm:w-auto sm:max-w-[380px] sm:translate-x-0 sm:items-end"
       role="status"
       aria-live="polite"
     >
@@ -258,22 +260,24 @@ export function ToastLayer() {
           key={t.id}
           style={{ animation: "toastIn .22s ease both" }}
           className={cn(
-            "flex items-center gap-2 rounded-2xl border-[1.5px] border-[var(--min-border)] px-4 py-2 font-display text-sm font-bold shadow-[var(--min-shadow-hover)]",
+            "pointer-events-none flex w-full max-w-full items-center gap-2.5 rounded-2xl border-[1.5px] border-[var(--min-border)] px-4 py-2.5 font-display text-sm font-bold leading-snug shadow-[var(--min-shadow-hover)] backdrop-blur-md sm:w-auto",
             t.kind === "ok" && "bg-[var(--bg-success-soft)] text-[var(--text-success-soft)]",
             t.kind === "bad" && "bg-[#c92a2a] text-white",
             t.kind === "reward" && "bg-gold text-[#09206d]",
             t.kind === "info" && "bg-[var(--navy-deep)] text-white"
           )}
         >
-          {t.kind === "ok" && <Check className="size-5 shrink-0" aria-hidden />}
-          {t.kind === "bad" && <X className="size-5 shrink-0" aria-hidden />}
-          {t.kind === "reward" && <Coins className="size-5 shrink-0" aria-hidden />}
-          {t.kind === "info" && <Info className="size-5 shrink-0" aria-hidden />}
-          <span>{t.text}</span>
+          {t.kind === "ok" && <Check className="size-4 shrink-0 sm:size-5" aria-hidden />}
+          {t.kind === "bad" && <X className="size-4 shrink-0 sm:size-5" aria-hidden />}
+          {t.kind === "reward" && <Coins className="size-4 shrink-0 sm:size-5" aria-hidden />}
+          {t.kind === "info" && <Info className="size-4 shrink-0 sm:size-5" aria-hidden />}
+          <span className="line-clamp-2 break-words">{t.text}</span>
         </div>
       ))}
     </div>
   );
+
+  return typeof document !== "undefined" ? createPortal(layer, document.body) : layer;
 }
 
 export function CelebrationLayer() {

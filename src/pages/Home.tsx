@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowRight, Check, ClipboardCheck, FlaskConical, Gamepad2, Lock, Sparkles } from "lucide-react";
+import { ArrowRight, BookOpen, Check, ClipboardCheck, FlaskConical, Gamepad2, Lightbulb, Lock, Sparkles } from "lucide-react";
 import { Researcher } from "../components/art/Characters";
 import { PetSprite, type PetPose } from "../components/PetSprite";
 import { Reveal } from "../components/Reveal";
@@ -9,16 +9,25 @@ import { getMateriDisplayState, materiDone, petMood, petStage, STAGE_NAME } from
 import { usePetInteract, type PetInteractResult } from "../core/usePetInteract";
 import { LENCANA } from "../data/lencana";
 import { MATERI } from "../data/materi";
-import { sfx } from "../core/audio";
+import { setBgmTrack, sfx } from "../core/audio";
 import { cn } from "../utils/cn";
 
 export { SettingsModal } from "../components/ui";
+
+const INFO_UNIK_KIMIA = [
+  "Lebih dari 99,99% volume atom sebenarnya adalah ruang kosong di sekitar inti.",
+  "Warna kembang api berasal dari loncatan elektron logam saat kembali ke tingkat energi rendah.",
+  "Karbon-14 adalah isotop radioaktif yang dipakai ilmuwan untuk mengukur usia fosil.",
+  "Gas mulia (Golongan VIIIA) sangat stabil karena kulit elektron terluarnya sudah penuh.",
+  "Massa 1 proton hampir 1.836 kali lebih berat daripada massa 1 elektron.",
+];
 
 export function HomePage() {
   const d = useUser();
   const { kelasConfig, catatanGuru, notify, gamifikasiOn, dailyMission } = useApp();
 
   const [tipIdx, setTipIdx] = useState(0);
+  const [factIdx, setFactIdx] = useState(() => new Date().getDate() % INFO_UNIK_KIMIA.length);
   const [petHop, setPetHop] = useState(false);
   const [heroPose, setHeroPose] = useState<PetPose | null>(null);
   const [heroSpeech, setHeroSpeech] = useState<{ id: number; text: string; delta?: string } | null>(null);
@@ -123,8 +132,13 @@ export function HomePage() {
             <button
               type="button"
               onClick={() => {
-                sfx("click");
-                go(nextMateri ? `/materi/${nextMateri.id}` : "/kuis/akhir");
+                sfx("nav_switch");
+                if (nextMateri) {
+                  setBgmTrack("materi");
+                  go(`/materi/${nextMateri.id}`);
+                } else {
+                  go("/kuis/akhir");
+                }
               }}
               className="min-btn min-btn-primary !min-h-[46px] !px-5"
             >
@@ -227,6 +241,71 @@ export function HomePage() {
               </button>
             )}
           </div>
+        </div>
+      </section>
+
+      {/* 1.5 WIDGET INFO UMUM: Lanjut Materi & Info Unik Kimia (seragam glass/slate-blue) */}
+      <section aria-label="Info umum pembelajaran" className="grid gap-4 md:grid-cols-2">
+        <div className="min-card flex min-w-0 items-center justify-between gap-3.5 p-4 sm:p-5">
+          <div className="flex min-w-0 items-center gap-3.5">
+            <span className="min-icon-box size-11 shrink-0">
+              <BookOpen className="size-5" aria-hidden />
+            </span>
+            <div className="min-w-0">
+              <p className="font-display text-xs font-bold uppercase tracking-wider text-[var(--min-link)]">
+                {nextMateri ? `Lanjut Materi ${nextMateri.id}` : "Semua Materi Selesai"}
+              </p>
+              <h3 className="truncate font-display text-base font-bold text-[var(--min-text)] sm:text-lg">
+                {nextMateri ? nextMateri.judul : "Siap Evaluasi Akhir"}
+              </h3>
+              <p className="truncate text-xs font-semibold text-[var(--min-muted)]">
+                {done}/6 materi tuntas · Struktur Atom
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              sfx("nav_switch");
+              if (nextMateri) {
+                setBgmTrack("materi");
+                go(`/materi/${nextMateri.id}`);
+              } else {
+                go("/kuis/akhir");
+              }
+            }}
+            className="min-btn min-btn-primary !min-h-[42px] shrink-0 !px-3.5 !text-xs sm:!px-4 sm:!text-sm"
+          >
+            <span>{nextMateri ? `Materi ${nextMateri.id}` : "Evaluasi"}</span>
+            <ArrowRight className="size-4" aria-hidden />
+          </button>
+        </div>
+
+        <div className="min-card flex min-w-0 items-center justify-between gap-3.5 p-4 sm:p-5">
+          <div className="flex min-w-0 items-start gap-3.5">
+            <span className="min-icon-box is-gold mt-0.5 size-11 shrink-0">
+              <Lightbulb className="size-5" aria-hidden />
+            </span>
+            <div className="min-w-0">
+              <p className="font-display text-xs font-bold uppercase tracking-wider text-[var(--min-link)]">
+                Info Unik · Kimia X
+              </p>
+              <p className="mt-0.5 line-clamp-2 text-xs font-semibold leading-relaxed text-[var(--min-text)] sm:text-sm">
+                {INFO_UNIK_KIMIA[factIdx]}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              sfx("ui_click");
+              setFactIdx((i) => (i + 1) % INFO_UNIK_KIMIA.length);
+            }}
+            aria-label="Lihat info unik berikutnya"
+            className="min-btn min-btn-secondary !min-h-[38px] shrink-0 !px-3 !text-xs"
+          >
+            Lainnya
+          </button>
         </div>
       </section>
 
