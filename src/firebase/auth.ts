@@ -177,17 +177,31 @@ export async function consumeGoogleRedirect(): Promise<{ user: User; intent: Log
   }
 }
 
+export const OPEN_CLASS_CODE = "KMA-E5UV";
+
+export const OPEN_CLASS_DOC: KelasDoc = {
+  kodeKelas: OPEN_CLASS_CODE,
+  nama: "Kelas Terbuka · Kimia X",
+  guruId: "open-class",
+  arsip: false,
+  createdAt: 0,
+  pengaturan: { ...DEFAULT_PENGATURAN },
+};
+
 export async function verifyClassCode(rawCode: string): Promise<{ ok: true; kelas: KelasDoc } | { ok: false; message: string }> {
-  if (!isFirebaseConfigured || !db) {
-    return { ok: false, message: "Firebase belum dikonfigurasi." };
-  }
   const kode = normalizeClassCode(rawCode);
   const fmtErr = validateClassCodeFormat(kode);
   if (fmtErr) return { ok: false, message: fmtErr };
 
+  if (!isFirebaseConfigured || !db) {
+    if (kode === OPEN_CLASS_CODE) return { ok: true, kelas: OPEN_CLASS_DOC };
+    return { ok: false, message: "Firebase belum dikonfigurasi." };
+  }
+
   try {
     const snap = await getDoc(doc(db, "kelas", kode));
     if (!snap.exists()) {
+      if (kode === OPEN_CLASS_CODE) return { ok: true, kelas: OPEN_CLASS_DOC };
       return { ok: false, message: "Kode kelas tidak ditemukan. Minta kode kelas ke gurumu." };
     }
     const raw = snap.data() as Omit<KelasDoc, "kodeKelas">;
@@ -203,6 +217,7 @@ export async function verifyClassCode(rawCode: string): Promise<{ ok: true; kela
       },
     };
   } catch (err: unknown) {
+    if (kode === OPEN_CLASS_CODE) return { ok: true, kelas: OPEN_CLASS_DOC };
     const msg = (err as Error)?.message || "";
     if (msg.toLowerCase().includes("offline") || msg.toLowerCase().includes("network")) {
       return { ok: false, message: "Jaringan sedang offline. Periksa koneksi internetmu." };

@@ -81,6 +81,8 @@ export function PetPage() {
       if (it.hunger) parts.push(`+${it.hunger} Kenyang`);
       if (it.happy) parts.push(`+${it.happy} Senang`);
       triggerFeedback(it.emoji, parts.join(" · ") || "Nyam!", "Nyam, enak sekali!", "love");
+    } else {
+      sfx("ui_click");
     }
   };
 
@@ -137,7 +139,7 @@ export function PetPage() {
           />
           <div className="pet-stage-overlay" aria-hidden />
 
-          <div className="pet-stage-content grid items-center gap-5 p-4 sm:p-6 lg:min-h-[470px] lg:grid-cols-[minmax(0,255px)_minmax(0,1fr)_minmax(0,265px)] lg:gap-6">
+          <div className="pet-stage-content grid items-center gap-5 p-4 sm:p-6 lg:min-h-[500px] lg:grid-cols-[minmax(0,255px)_minmax(0,1fr)_minmax(0,265px)] lg:gap-6">
             {/* KIRI: Aksi cepat + Inventori + 3 Makanan */}
             <section aria-label="Aksi pet" className="pet-glass-panel order-3 space-y-4 p-4 sm:p-5 lg:order-1">
               <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-1">
@@ -331,21 +333,73 @@ export function PetPage() {
       )}
 
       {tab === "shop" && (
-        <div className="animate-page mx-auto max-w-3xl" role="tabpanel">
-          <SectionCard title={`Pet Shop · 🪙 ${d.stats.coins}`}>
-            <h3 className="mb-2 font-display text-lg font-bold">Makanan</h3>
-            <div className="mb-4 grid gap-3 sm:grid-cols-2">
-              {foods.map((it) => (
-                <ShopCard key={it.id} it={it} coins={d.stats.coins} owned={false} extra={`Punya: ${d.pet.foods[it.id] ?? 0}`} onBuy={() => buy(it)} />
-              ))}
+        <div className="pet-stage-room animate-page" role="tabpanel">
+          <img
+            src="/aset-asli/bg-pet-room.jpg"
+            alt=""
+            aria-hidden
+            className="pet-stage-bg"
+          />
+          <div className="pet-stage-overlay" aria-hidden />
+
+          <div className="pet-stage-content flex flex-col justify-between gap-4 p-4 sm:p-6 lg:min-h-[500px]">
+            {/* Header persegi panjang Pet Shop */}
+            <div className="pet-glass-panel flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
+              <div>
+                <h2 className="font-display text-xl font-bold text-[var(--min-text)] sm:text-2xl">Pet Shop</h2>
+                <p className="text-xs font-semibold text-[var(--min-muted)] sm:text-sm">
+                  Beli makanan untuk menjaga pet tetap kenyang dan senang
+                </p>
+              </div>
+              <div className="inline-flex items-center gap-2 rounded-full border border-[var(--min-border)] bg-[var(--min-surface)] px-4 py-1.5 font-display text-sm font-extrabold text-[var(--min-text)] shadow-xs sm:text-base">
+                <span aria-hidden>🪙</span>
+                <span>{d.stats.coins} Koin</span>
+              </div>
             </div>
-            <h3 className="mb-2 font-display text-lg font-bold">Aksesori</h3>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {accs.map((it) => (
-                <ShopCard key={it.id} it={it} coins={d.stats.coins} owned={d.pet.items.includes(it.id)} onBuy={() => buy(it)} />
-              ))}
-            </div>
-          </SectionCard>
+
+            {/* Panel Makanan (fungsi beli & pakai tetap aktif) */}
+            <section aria-label="Makanan pet" className="pet-glass-panel p-4 sm:p-5">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <h3 className="font-display text-base font-bold text-[var(--min-text)] sm:text-lg">Makanan</h3>
+                <span className="text-xs font-bold text-[var(--min-muted)]">Siap dibeli &amp; dipakai</span>
+              </div>
+              <div className="grid gap-3 md:grid-cols-3">
+                {foods.map((it) => {
+                  const stock = d.pet.foods[it.id] ?? 0;
+                  return (
+                    <ShopFoodCard
+                      key={it.id}
+                      it={it}
+                      coins={d.stats.coins}
+                      stock={stock}
+                      onBuy={() => buy(it)}
+                      onUse={() => handleFeed(it)}
+                    />
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Panel Aksesori (terkunci seluruhnya: Coming Soon) */}
+            <section aria-label="Aksesori pet coming soon" className="pet-glass-panel p-4 sm:p-5">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-display text-base font-bold text-[var(--min-text)] sm:text-lg">Aksesori</h3>
+                  <p className="text-xs font-semibold text-[var(--min-muted)]">
+                    Aksesori dan kostum pet segera hadir di pembaruan berikutnya.
+                  </p>
+                </div>
+                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--min-gold)] px-3 py-1 font-display text-xs font-extrabold text-[var(--min-gold-text)]">
+                  <Lock className="size-3.5" aria-hidden /> Coming Soon
+                </span>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {accs.map((it) => (
+                  <ShopLockedCard key={it.id} it={it} />
+                ))}
+              </div>
+            </section>
+          </div>
         </div>
       )}
 
@@ -445,7 +499,22 @@ export function PetPage() {
           </>
         }
       >
-        <input className="min-input" value={newName} maxLength={16} onChange={(e) => setNewName(e.target.value)} aria-label="Nama pet" />
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!renamePet(newName)) return notify("bad", "Nama tidak boleh kosong.");
+            setRename(false);
+          }}
+        >
+          <input
+            className="min-input"
+            value={newName}
+            maxLength={16}
+            autoFocus
+            onChange={(e) => setNewName(e.target.value)}
+            aria-label="Nama pet"
+          />
+        </form>
       </Modal>
     </AppShell>
   );
@@ -465,28 +534,84 @@ function Meter({ icon, label, value }: { icon: React.ReactNode; label: string; v
   );
 }
 
-function ShopCard({ it, coins, owned, extra, onBuy }: { it: PetItem; coins: number; owned: boolean; extra?: string; onBuy: () => void }) {
+function ShopFoodCard({
+  it,
+  coins,
+  stock,
+  onBuy,
+  onUse,
+}: {
+  it: PetItem;
+  coins: number;
+  stock: number;
+  onBuy: () => void;
+  onUse: () => void;
+}) {
   const can = coins >= it.harga;
   return (
-    <div className={cn("min-card flex min-w-0 items-center gap-2.5 p-3", owned && "bg-[var(--bg-success-soft)] text-[var(--text-success-soft)]")}>
-      <span className="shrink-0 text-3xl" aria-hidden>
+    <div className="flex min-w-0 flex-col justify-between gap-3 rounded-2xl border border-[var(--min-border)] bg-[var(--min-surface)]/92 p-3.5 shadow-xs">
+      <div className="flex items-start gap-3">
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-[var(--min-surface-alt)] text-3xl" aria-hidden>
+          {it.emoji}
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center justify-between gap-2">
+            <p className="truncate font-display text-sm font-bold text-[var(--min-text)] sm:text-base">{it.nama}</p>
+            <span className="shrink-0 rounded-full bg-[var(--min-surface-alt)] px-2 py-0.5 text-[11px] font-extrabold text-[var(--min-muted)]">
+              Stok {stock}
+            </span>
+          </div>
+          <p className="mt-0.5 text-xs font-semibold leading-snug text-[var(--min-muted)]">{it.deskripsi}</p>
+        </div>
+      </div>
+
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={onBuy}
+          className={cn(
+            "pet-btn !min-h-[40px] flex-1 !rounded-xl !px-3 !py-1.5 !text-xs sm:!text-sm",
+            can ? "pet-btn-gold" : ""
+          )}
+          aria-label={`Beli ${it.nama} seharga ${it.harga} koin`}
+        >
+          Beli · 🪙 {it.harga}
+        </button>
+        {stock > 0 && (
+          <button
+            type="button"
+            onClick={onUse}
+            className="pet-btn pet-btn-primary !min-h-[40px] !rounded-xl !px-3 !py-1.5 !text-xs sm:!text-sm"
+            aria-label={`Berikan ${it.nama} ke pet`}
+          >
+            Pakai
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ShopLockedCard({ it }: { it: PetItem }) {
+  return (
+    <div
+      aria-disabled="true"
+      className="flex min-w-0 items-center gap-3 rounded-2xl border border-dashed border-[var(--min-border-strong)] bg-[var(--min-surface)]/70 p-3.5 opacity-75 select-none"
+    >
+      <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-[var(--min-surface-alt)] text-2xl grayscale" aria-hidden>
         {it.emoji}
       </span>
       <div className="min-w-0 flex-1">
-        <p className="truncate font-display font-bold leading-tight">{it.nama}</p>
-        <p className="text-xs leading-snug">{it.deskripsi}</p>
-        {extra && <p className="text-xs font-bold">{extra}</p>}
+        <p className="truncate font-display text-sm font-bold text-[var(--min-text)]">{it.nama}</p>
+        <p className="truncate text-xs font-semibold text-[var(--min-muted)]">Segera hadir</p>
       </div>
-      <Button
-        size="sm"
-        className="shrink-0 whitespace-nowrap"
-        variant={owned ? "secondary" : can ? "gold" : "secondary"}
-        disabled={owned}
-        onClick={onBuy}
-        aria-label={`Beli ${it.nama} seharga ${it.harga} koin`}
+      <button
+        type="button"
+        disabled
+        className="inline-flex shrink-0 cursor-not-allowed items-center gap-1 rounded-full border border-[var(--min-border)] bg-[var(--min-surface-alt)] px-2.5 py-1 font-display text-[11px] font-extrabold text-[var(--min-muted)]"
       >
-        {owned ? "Dimiliki" : `🪙 ${it.harga}`}
-      </Button>
+        <Lock className="size-3" aria-hidden /> Coming Soon
+      </button>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { ArrowLeft, Check, ChevronRight, Coins, Info, Minus, Moon, Plus, Sun, Volume2, VolumeX, X } from "lucide-react";
 import { cn } from "../utils/cn";
 import { setBgmTrack, sfx, startBgm } from "../core/audio";
@@ -131,19 +132,27 @@ export function ProgressBar({ pct, className, label }: { pct: number; className?
 
 export function Modal({ open, onClose, title, children, actions }: { open: boolean; onClose?: () => void; title?: string; children: ReactNode; actions?: ReactNode }) {
   const boxRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   useEffect(() => {
     if (!open) return;
     const prev = document.activeElement as HTMLElement | null;
-    boxRef.current?.focus({ preventScroll: true });
-    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose?.();
+    // Hanya fokuskan kontainer modal bila belum ada input/elemen di dalam modal yang sudah mendapat fokus (mis. autoFocus)
+    if (boxRef.current && !boxRef.current.contains(document.activeElement)) {
+      boxRef.current.focus({ preventScroll: true });
+    }
+    const k = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onCloseRef.current?.();
+    };
     window.addEventListener("keydown", k);
     return () => {
       window.removeEventListener("keydown", k);
       prev?.focus?.({ preventScroll: true });
     };
-  }, [open, onClose]);
+  }, [open]);
   if (!open) return null;
-  return (
+  const content = (
     <div className="fixed inset-0 z-[90] flex items-center justify-center bg-navy/50 p-4 backdrop-blur-[2px]" onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
       <div ref={boxRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} className="glass animate-pop max-h-[90vh] w-full max-w-lg overflow-y-auto p-6 focus:outline-none">
         {title && <h2 className="mb-3 text-center font-display text-2xl font-bold text-[var(--min-text)]">{title}</h2>}
@@ -152,6 +161,7 @@ export function Modal({ open, onClose, title, children, actions }: { open: boole
       </div>
     </div>
   );
+  return typeof document !== "undefined" ? createPortal(content, document.body) : content;
 }
 
 export function ConfirmModal({

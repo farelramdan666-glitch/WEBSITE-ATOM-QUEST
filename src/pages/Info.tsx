@@ -169,10 +169,15 @@ export function ProfilPage() {
   const [edit, setEdit] = useState(false);
   const [name, setName] = useState(d.profile.name);
   const labDone = Object.values(d.progress.lab).filter(Boolean).length;
+  const kuisLulus = Object.values(d.progress.kuis).filter((k) => k.lulus).length;
+  const matDone = materiDone(d);
 
   const save = () => {
     const n = cleanName(name);
-    if (!n) return notify("bad", "Nama tidak boleh kosong.");
+    if (!n) {
+      sfx("wrong");
+      return notify("bad", "Nama tidak boleh kosong.");
+    }
     update((x) => ({ ...x, profile: { ...x.profile, name: n } }));
     sfx("name_saved");
     notify("ok", "Nama berhasil diperbarui!");
@@ -180,138 +185,268 @@ export function ProfilPage() {
   };
 
   return (
-    <AppShell title="Profil" back="/home" dim>
-      <div className="space-y-5">
-        <SectionCard>
-          <div className="flex flex-col items-center gap-4 sm:flex-row">
-            <div className="flex h-44 w-32 shrink-0 items-end justify-center overflow-hidden">
-              <Researcher kind={d.profile.character} mood="happy" interactive className="h-full animate-breathe" />
+    <AppShell title="Profil" back="/home" wide>
+      <div className="animate-page space-y-5">
+        {/* Kartu Profil Utama (seragam glass/slate-blue dengan Beranda, Materi & Pet) */}
+        <section className="min-card overflow-hidden p-5 sm:p-7">
+          <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-end sm:gap-7">
+            <div className="relative flex h-44 w-36 shrink-0 items-end justify-center rounded-2xl border border-[var(--min-border)] bg-[var(--min-surface-alt)]/80 px-2 pt-3 pb-1">
+              <Researcher
+                kind={d.profile.character}
+                mood="happy"
+                interactive
+                groundShadow
+                idleOffsetMs={450}
+                className="h-[156px] w-auto"
+              />
             </div>
-            <div className="w-full flex-1 space-y-2 text-center sm:text-left">
-              <h2 className="font-display text-3xl font-bold">{d.profile.name}</h2>
-              {account?.auth.email && (
-                <p className="text-xs font-semibold text-[var(--text-muted)]">{account.auth.email}</p>
-              )}
-              {(d.profile.kodeKelas || d.profile.absen) && (
-                <p className="text-xs font-bold text-[var(--accent)]">
-                  Kelas: {d.profile.kodeKelas || "-"} · Absen: {d.profile.absen ?? "-"}
-                </p>
-              )}
-              {gamifikasiOn && (
-                <p className="font-semibold">Level {lp.level} · {d.stats.xp} XP total · 🪙 {d.stats.coins} koin</p>
-              )}
+
+            <div className="w-full min-w-0 flex-1 space-y-3 text-center sm:text-left">
+              <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
+                <span className="rounded-full border border-[var(--min-border)] bg-[var(--min-surface-alt)] px-3 py-0.5 font-display text-xs font-bold text-[var(--min-link)]">
+                  Kelas {d.profile.kodeKelas || "-"}
+                </span>
+                {d.profile.absen != null && (
+                  <span className="rounded-full border border-[var(--min-border)] bg-[var(--min-surface-alt)] px-3 py-0.5 font-display text-xs font-bold text-[var(--min-muted)]">
+                    Absen {d.profile.absen}
+                  </span>
+                )}
+                {gamifikasiOn && (
+                  <span className="rounded-full bg-[var(--min-gold)]/20 px-3 py-0.5 font-display text-xs font-extrabold text-[var(--min-text)]">
+                    Level {lp.level} · 🪙 {d.stats.coins}
+                  </span>
+                )}
+              </div>
+
+              <div>
+                <h2 className="truncate font-display text-2xl font-bold text-[var(--min-text)] sm:text-3xl">
+                  {d.profile.name}
+                </h2>
+                {account?.auth.email && (
+                  <p className="mt-0.5 truncate text-xs font-semibold text-[var(--min-muted)] sm:text-sm">
+                    {account.auth.email}
+                  </p>
+                )}
+              </div>
+
               {catatanGuru && (
-                <p className="rounded-2xl bg-[var(--bg-warn-soft)] px-3 py-2 text-sm font-semibold text-[var(--text-warn-soft)]">
+                <p className="rounded-2xl border border-amber-300/60 bg-[var(--bg-warn-soft)] px-3.5 py-2 text-sm font-semibold text-[var(--text-warn-soft)]">
                   <strong>Catatan Guru:</strong> {catatanGuru}
                 </p>
               )}
+
               {gamifikasiOn && (
-                <>
-                  <ProgressBar pct={lp.pct} label="Progres level" />
-                  <p className="text-sm">{lp.need - lp.cur} XP lagi menuju Level {lp.level + 1}</p>
-                </>
+                <div className="space-y-1.5 pt-0.5">
+                  <div className="flex items-center justify-between text-xs font-bold text-[var(--min-muted)]">
+                    <span>{d.stats.xp} XP total</span>
+                    <span>{lp.need - lp.cur} XP menuju Lv {lp.level + 1}</span>
+                  </div>
+                  <ProgressBar pct={lp.pct} label="Progres level" className="!h-2.5" />
+                </div>
               )}
-              <div className="flex flex-wrap justify-center gap-2 pt-1 sm:justify-start">
-                <Button size="sm" onClick={() => { setName(d.profile.name); setEdit(true); }}>
-                  Ganti nama
-                </Button>
-                <Button
-                  size="sm"
-                  variant="secondary"
+
+              <div className="flex flex-wrap justify-center gap-2.5 pt-1 sm:justify-start">
+                <button
+                  type="button"
+                  onClick={() => {
+                    sfx("ui_click");
+                    setName(d.profile.name);
+                    setEdit(true);
+                  }}
+                  className="min-btn min-btn-primary !min-h-[42px] !px-4 !text-sm"
+                >
+                  Ganti Nama
+                </button>
+                <button
+                  type="button"
                   onClick={async () => {
+                    sfx("ui_click");
                     await logoutStudent();
                     go("/");
                   }}
+                  className="min-btn min-btn-secondary !min-h-[42px] !px-4 !text-sm"
                 >
-                  Keluar akun
-                </Button>
+                  Keluar Akun
+                </button>
               </div>
             </div>
           </div>
-        </SectionCard>
+        </section>
 
-        {gamifikasiOn && (
-          <SectionCard title="Lencana">
-            <div className="grid gap-3 sm:grid-cols-2">
-              {LENCANA.map((l) => {
-                const got = d.badges.includes(l.id);
-                return (
-                  <div key={l.id} className={cn("flex items-center gap-3 rounded-2xl bg-[var(--surface-soft)] p-3 text-[var(--text-main)]", !got && "opacity-60")}>
-                    <span className={cn("flex size-14 items-center justify-center rounded-full border-4 border-[var(--navy-ink)] text-3xl", got ? "bg-gold text-[#09206d]" : "bg-[var(--surface)] grayscale")} aria-hidden>
-                      {got ? l.emoji : "🔒"}
-                    </span>
-                    <div>
-                      <p className="font-display font-bold">
-                        {l.nama} <span className="sr-only">{got ? "(diraih)" : "(belum diraih)"}</span>
-                      </p>
-                      <p className="text-sm">{l.syarat}</p>
-                    </div>
-                  </div>
-                );
-              })}
+        {/* Grid 2 kolom seimbang di desktop, stack lega di HP */}
+        <div className="grid gap-5 lg:grid-cols-[1.15fr_0.85fr] lg:items-start">
+          {/* KIRI: Ringkasan Progres + Tabel Nilai */}
+          <section className="min-card space-y-4 p-5 sm:p-6">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="font-display text-lg font-bold text-[var(--min-text)] sm:text-xl">Ringkasan Progres</h3>
+              <span className="text-xs font-bold text-[var(--min-muted)]">Kimia Kelas X</span>
             </div>
-          </SectionCard>
-        )}
 
-        <SectionCard title="Ringkasan progres">
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div className="rounded-2xl bg-white/85 p-3 text-center shadow-xs">
-              <p className="font-display text-3xl font-bold">{materiDone(d)}/6</p>
-              <p className="text-sm font-bold">Materi selesai</p>
+            <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+              <div className="rounded-2xl border border-[var(--min-border)] bg-[var(--min-surface-alt)] p-3 text-center">
+                <p className="font-display text-2xl font-bold text-[var(--min-text)] sm:text-3xl">{matDone}/6</p>
+                <p className="mt-0.5 text-[11px] font-bold text-[var(--min-muted)] sm:text-xs">Materi selesai</p>
+              </div>
+              <div className="rounded-2xl border border-[var(--min-border)] bg-[var(--min-surface-alt)] p-3 text-center">
+                <p className="font-display text-2xl font-bold text-[var(--min-text)] sm:text-3xl">{labDone}/3</p>
+                <p className="mt-0.5 text-[11px] font-bold text-[var(--min-muted)] sm:text-xs">Eksperimen</p>
+              </div>
+              <div className="rounded-2xl border border-[var(--min-border)] bg-[var(--min-surface-alt)] p-3 text-center">
+                <p className="font-display text-2xl font-bold text-[var(--min-text)] sm:text-3xl">{kuisLulus}/7</p>
+                <p className="mt-0.5 text-[11px] font-bold text-[var(--min-muted)] sm:text-xs">Kuis lulus</p>
+              </div>
             </div>
-            <div className="rounded-2xl bg-white/85 p-3 text-center shadow-xs">
-              <p className="font-display text-3xl font-bold">{labDone}/3</p>
-              <p className="text-sm font-bold">Eksperimen selesai</p>
-            </div>
-            <div className="rounded-2xl bg-white/85 p-3 text-center shadow-xs">
-              <p className="font-display text-3xl font-bold">{Object.values(d.progress.kuis).filter((k) => k.lulus).length}/7</p>
-              <p className="text-sm font-bold">Kuis lulus</p>
-            </div>
-          </div>
-          <div className="scroll-thin mt-3 overflow-x-auto">
-            <table className="table-atom">
-              <thead>
-                <tr>
-                  <th>Kuis</th>
-                  <th>Skor terbaik</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {[...MATERI.map((m) => String(m.id)), "akhir"].map((k) => (
-                  <tr key={k}>
-                    <td>{k === "akhir" ? "Kuis Akhir" : `Kuis Materi ${k}`}</td>
-                    <td>{d.progress.kuis[k]?.best ?? "-"}</td>
-                    <td>{d.progress.kuis[k]?.lulus ? "✓ Lulus" : d.progress.kuis[k]?.best != null ? "✗ Belum lulus" : "Belum dikerjakan"}</td>
+
+            <div className="scroll-thin overflow-x-auto rounded-2xl border border-[var(--min-border)]">
+              <table className="table-atom">
+                <thead>
+                  <tr>
+                    <th>Aktivitas</th>
+                    <th>Skor</th>
+                    <th>Status</th>
                   </tr>
-                ))}
-                <tr><td>Game 1: Tebak Model Atom</td><td>{d.progress.game.g1 || "-"}</td><td></td></tr>
-                <tr><td>Game 2: Susun Atom</td><td>{d.progress.game.g2 || "-"}</td><td></td></tr>
-                <tr><td>Game 3: Isi Kulit</td><td>{d.progress.game.g3 || "-"}</td><td>Level {d.progress.g3Level}/6</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </SectionCard>
+                </thead>
+                <tbody>
+                  {[...MATERI.map((m) => String(m.id)), "akhir"].map((k) => {
+                    const rec = d.progress.kuis[k];
+                    return (
+                      <tr key={k}>
+                        <td className="font-semibold">{k === "akhir" ? "Evaluasi Akhir" : `Kuis Materi ${k}`}</td>
+                        <td className="font-display font-bold">{rec?.best ?? "-"}</td>
+                        <td>
+                          {rec?.lulus ? (
+                            <span className="inline-flex rounded-full bg-[var(--bg-success-soft)] px-2.5 py-0.5 text-xs font-bold text-[var(--text-success-soft)]">
+                              ✓ Lulus
+                            </span>
+                          ) : rec?.best != null ? (
+                            <span className="inline-flex rounded-full bg-[var(--bg-danger-soft)] px-2.5 py-0.5 text-xs font-bold text-[var(--text-danger-soft)]">
+                              Belum lulus
+                            </span>
+                          ) : (
+                            <span className="text-xs font-semibold text-[var(--min-muted)]">Belum dikerjakan</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  <tr>
+                    <td className="font-semibold">Game 1: Tebak Model Atom</td>
+                    <td className="font-display font-bold">{d.progress.game.g1 || "-"}</td>
+                    <td className="text-xs font-semibold text-[var(--min-muted)]">Arena Game</td>
+                  </tr>
+                  <tr>
+                    <td className="font-semibold">Game 2: Susun Atom</td>
+                    <td className="font-display font-bold">{d.progress.game.g2 || "-"}</td>
+                    <td className="text-xs font-semibold text-[var(--min-muted)]">Arena Game</td>
+                  </tr>
+                  <tr>
+                    <td className="font-semibold">Game 3: Isi Kulit</td>
+                    <td className="font-display font-bold">{d.progress.game.g3 || "-"}</td>
+                    <td className="text-xs font-semibold text-[var(--min-muted)]">Level {d.progress.g3Level}/6</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
 
-        <SectionCard title="Tentang">
-          <div className="prose-atom">
-            <p>
-              <strong>ATOM QUEST: Petualangan Struktur Atom</strong> (v2.1.0) adalah media pembelajaran interaktif Kimia Kelas X (Fase E) untuk SMA / MA, dikembangkan oleh mahasiswa S1 Teknologi Pendidikan, FIP UNESA pada Mata Kuliah Pengembangan Multimedia Interaktif.
-            </p>
+          {/* KANAN: Lencana + Info Aplikasi */}
+          <div className="space-y-5">
+            {gamifikasiOn && (
+              <section className="min-card space-y-3.5 p-5 sm:p-6">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-display text-lg font-bold text-[var(--min-text)] sm:text-xl">Lencana</h3>
+                  <span className="rounded-full bg-[var(--min-surface-alt)] px-2.5 py-0.5 font-display text-xs font-bold text-[var(--min-muted)]">
+                    {d.badges.length}/{LENCANA.length}
+                  </span>
+                </div>
+                <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-1">
+                  {LENCANA.map((l) => {
+                    const got = d.badges.includes(l.id);
+                    return (
+                      <div
+                        key={l.id}
+                        className={cn(
+                          "flex items-center gap-3 rounded-2xl border p-3 transition-opacity",
+                          got
+                            ? "border-[var(--min-border)] bg-[var(--min-surface-alt)]"
+                            : "border-dashed border-[var(--min-border)] bg-[var(--min-surface-alt)]/55 opacity-60"
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            "flex size-11 shrink-0 items-center justify-center rounded-xl text-2xl",
+                            got ? "bg-[var(--min-gold)]/25" : "bg-[var(--min-surface)] grayscale"
+                          )}
+                          aria-hidden
+                        >
+                          {got ? l.emoji : "🔒"}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate font-display text-sm font-bold text-[var(--min-text)]">
+                            {l.nama} <span className="sr-only">{got ? "(diraih)" : "(belum diraih)"}</span>
+                          </p>
+                          <p className="text-xs font-semibold leading-snug text-[var(--min-muted)]">{l.syarat}</p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
+            <section className="min-card space-y-3 p-5 sm:p-6">
+              <h3 className="font-display text-lg font-bold text-[var(--min-text)]">Tentang Aplikasi</h3>
+              <p className="text-sm font-semibold leading-relaxed text-[var(--min-muted)]">
+                <strong className="text-[var(--min-text)]">ATOM QUEST: Petualangan Struktur Atom</strong> (v2.1.0) adalah media pembelajaran interaktif Kimia Kelas X (Fase E) untuk SMA / MA, dikembangkan oleh mahasiswa S1 Teknologi Pendidikan, FIP UNESA.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  sfx("nav_switch");
+                  go("/pengembang");
+                }}
+                className="min-btn min-btn-secondary !min-h-[42px] !px-4 !text-sm"
+              >
+                Buka Halaman Tentang
+              </button>
+            </section>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="secondary" onClick={() => go("/pengembang")}>
-              Buka Halaman Tentang
-            </Button>
-          </div>
-        </SectionCard>
+        </div>
       </div>
 
-      <Modal open={edit} onClose={() => setEdit(false)} title="Ganti nama" actions={<><Button variant="secondary" onClick={() => setEdit(false)}>Batal</Button><Button variant="gold" onClick={save}>Simpan</Button></>}>
-        <label className="block font-display font-bold">
-          Nama (maks. 20 karakter)
-          <input className="input mt-1" value={name} maxLength={20} onChange={(e) => setName(e.target.value)} />
-        </label>
+      <Modal
+        open={edit}
+        onClose={() => setEdit(false)}
+        title="Ganti Nama"
+        actions={
+          <>
+            <Button variant="secondary" onClick={() => setEdit(false)}>
+              Batal
+            </Button>
+            <Button variant="gold" silent onClick={save}>
+              Simpan
+            </Button>
+          </>
+        }
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            save();
+          }}
+        >
+          <label htmlFor="profile-rename-input" className="block font-display text-sm font-bold text-[var(--min-text)]">
+            Nama (maks. 20 karakter)
+          </label>
+          <input
+            id="profile-rename-input"
+            className="min-input mt-1.5"
+            value={name}
+            maxLength={20}
+            autoFocus
+            onChange={(e) => setName(e.target.value)}
+          />
+        </form>
       </Modal>
     </AppShell>
   );

@@ -48,6 +48,7 @@ const BGM_VOLUME = 0.3;
 const BGM_CROSSFADE_MS = 850;
 const SFX_VOLUME = 0.85;
 const SFX_COOLDOWN_MS = 80;
+const UI_DEBOUNCE_MS = 95;
 
 /* ==================== WEB AUDIO SFX SYNTH ==================== */
 
@@ -56,6 +57,22 @@ let sfxGain: GainNode | null = null;
 let noiseBuf: AudioBuffer | null = null;
 let sfxOn = true;
 const lastPlayed: Record<string, number> = {};
+let lastUiNavPlayed = 0;
+
+function canonicalSfxKey(name: SfxName): string {
+  switch (name) {
+    case "click":
+      return "ui_click";
+    case "correct":
+      return "quiz_correct";
+    case "wrong":
+      return "quiz_wrong";
+    case "levelup":
+      return "pet_levelup";
+    default:
+      return name;
+  }
+}
 
 function ensureContext(): AudioContext | null {
   try {
@@ -146,8 +163,15 @@ function playNoise(
 export function sfx(name: SfxName, opts?: SfxOptions) {
   if (!sfxOn) return;
   const now = performance.now();
-  const key = opts?.particle ? `${name}:${opts.particle}` : name;
+  const baseKey = canonicalSfxKey(name);
+  const key = opts?.particle ? `${baseKey}:${opts.particle}` : baseKey;
   if (now - (lastPlayed[key] ?? 0) < SFX_COOLDOWN_MS) return;
+
+  // Guard/debounce lintas ui_click & nav_switch agar klik tombol + transisi rute/state tidak bunyi ganda
+  if (baseKey === "ui_click" || baseKey === "nav_switch") {
+    if (now - lastUiNavPlayed < UI_DEBOUNCE_MS) return;
+    lastUiNavPlayed = now;
+  }
   lastPlayed[key] = now;
 
   const c = ensureContext();

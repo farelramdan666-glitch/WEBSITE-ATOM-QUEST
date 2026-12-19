@@ -157,7 +157,7 @@ export function QuestionView({
             aria-label="Jawaban isian"
             maxLength={40}
           />
-          <Button type="submit" variant="gold" disabled={answered || !text.trim()}>
+          <Button type="submit" variant="gold" silent disabled={answered || !text.trim()}>
             Periksa
           </Button>
         </form>
@@ -184,7 +184,10 @@ export function QuestionView({
                     value={match[i] ?? ""}
                     disabled={answered}
                     aria-label={`Pasangan untuk ${l}`}
-                    onChange={(e) => setMatch({ ...match, [i]: e.target.value })}
+                    onChange={(e) => {
+                      sfx("ui_click");
+                      setMatch({ ...match, [i]: e.target.value });
+                    }}
                   >
                     <option value="">Pilih pasangan...</option>
                     {rights.map((o) => (

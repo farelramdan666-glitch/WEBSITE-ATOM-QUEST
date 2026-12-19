@@ -455,6 +455,7 @@ textarea {
     font-weight: 600;
     font-size: 0.98rem;
     color: var(--min-text);
+    caret-color: var(--min-text);
   }
   .input::placeholder {
     color: var(--min-muted);

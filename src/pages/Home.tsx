@@ -162,7 +162,7 @@ export function HomePage() {
           )}
 
           <div className="relative z-10 flex items-end justify-center pb-1">
-            <div className="relative z-10 h-[204px] w-[142px] shrink-0 translate-y-[5px] sm:h-[238px] sm:w-[166px] lg:h-[262px] lg:w-[184px]">
+            <div className="relative z-10 h-[176px] w-[124px] shrink-0 translate-y-[5px] sm:h-[234px] sm:w-[164px] lg:h-[262px] lg:w-[184px]">
               <Researcher
                 kind={d.profile.character}
                 mood="happy"

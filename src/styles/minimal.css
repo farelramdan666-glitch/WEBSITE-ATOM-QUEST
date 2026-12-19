@@ -546,6 +546,7 @@ html[data-theme="dark"],
     border: 1px solid var(--min-border-strong);
     background: var(--min-surface-alt);
     color: var(--min-text);
+    caret-color: var(--min-text);
     padding: 0.55rem 0.9rem;
     font-family: var(--font-display);
     font-weight: 600;

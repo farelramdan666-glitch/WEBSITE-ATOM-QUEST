@@ -97,13 +97,12 @@ function Router() {
         // Onboarding terkunci setelah selesai: tidak bisa dibuka ulang untuk mengubah kelas/absen/karakter/pet
         redirect = "/home";
       } else if (head === "kode-kelas") {
-        if (accessStage !== "login") {
-          redirect = stageToRoute(accessStage);
-        }
+        // Boleh mundur ke /kode-kelas selama onboarding belum selesai (stage !== "siap")
       } else if (head === "karakter") {
-        if (accessStage !== "kelas_terverifikasi") {
+        // Boleh diakses di kelas_terverifikasi atau mundur dari karakter_dipilih; cegah loncat dari login
+        if (accessStage === "login") {
           redirect = stageToRoute(accessStage);
-          if (accessStage === "login") redirectReason = STAGE_BLOCK_MSG.login;
+          redirectReason = STAGE_BLOCK_MSG.login;
         }
       } else if (head === "nama-pet") {
         if (accessStage !== "karakter_dipilih") {

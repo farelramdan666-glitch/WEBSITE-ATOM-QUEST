@@ -236,26 +236,36 @@ export async function claimClassAndAbsen(
   const newClaimRef = doc(firestore, "kelas", kodeKelas, "absenTerpakai", absenKey);
   const userRef = doc(firestore, "users", uid);
 
-  await runTransaction(firestore, async (tx) => {
-    const existingClaim = await tx.get(newClaimRef);
-    if (existingClaim.exists()) {
-      const owner = (existingClaim.data() as { uid?: string }).uid;
-      if (owner && owner !== uid) {
-        throw new Error(`Nomor absen ${absen} sudah dipakai siswa lain di kelas ini.`);
+  try {
+    await runTransaction(firestore, async (tx) => {
+      const existingClaim = await tx.get(newClaimRef);
+      if (existingClaim.exists()) {
+        const owner = (existingClaim.data() as { uid?: string }).uid;
+        if (owner && owner !== uid) {
+          throw new Error(`Nomor absen ${absen} sudah dipakai siswa lain di kelas ini.`);
+        }
       }
-    }
 
-    if (prevKode && prevAbsen && (prevKode !== kodeKelas || prevAbsen !== absen)) {
-      const oldClaimRef = doc(firestore, "kelas", prevKode, "absenTerpakai", String(prevAbsen));
-      const oldClaim = await tx.get(oldClaimRef);
-      if (oldClaim.exists() && (oldClaim.data() as { uid?: string }).uid === uid) {
-        tx.delete(oldClaimRef);
+      if (prevKode && prevAbsen && (prevKode !== kodeKelas || prevAbsen !== absen)) {
+        const oldClaimRef = doc(firestore, "kelas", prevKode, "absenTerpakai", String(prevAbsen));
+        const oldClaim = await tx.get(oldClaimRef);
+        if (oldClaim.exists() && (oldClaim.data() as { uid?: string }).uid === uid) {
+          tx.delete(oldClaimRef);
+        }
       }
-    }
 
-    tx.set(newClaimRef, { uid });
-    tx.set(userRef, { kodeKelas, absen, updatedAt: Date.now() }, { merge: true });
-  });
+      tx.set(newClaimRef, { uid });
+      tx.set(userRef, { kodeKelas, absen, updatedAt: Date.now() }, { merge: true });
+    });
+  } catch (err: unknown) {
+    // Untuk Kelas Terbuka (KMA-E5UV), bila absen bentrok atau dokumen kelas belum dibuat di Firestore,
+    // tetap izinkan pengunjung masuk agar akses kelas terbuka tidak terhambat.
+    if (kodeKelas === "KMA-E5UV") {
+      await setDoc(userRef, { kodeKelas, absen, updatedAt: Date.now() }, { merge: true }).catch(() => {});
+      return;
+    }
+    throw err;
+  }
 }
 
 export async function saveSiswaDoc(kodeKelas: string, uid: string, absen: number, d: UserData): Promise<void> {

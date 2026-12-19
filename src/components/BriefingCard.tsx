@@ -46,8 +46,9 @@ export function BriefingCard({
       <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
         <Button
           variant="secondary"
+          silent
           onClick={() => {
-            sfx("ui_click");
+            sfx("nav_switch");
             onBack();
           }}
         >
@@ -55,6 +56,7 @@ export function BriefingCard({
         </Button>
         <Button
           variant="gold"
+          silent
           onClick={() => {
             sfx("ui_click");
             onStart();

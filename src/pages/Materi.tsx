@@ -629,6 +629,7 @@ export function MateriDetail({ id }: { id: number }) {
 
   const selectBagian = (idx: number) => {
     const clamped = Math.max(0, Math.min(m.bagian.length - 1, idx));
+    sfx("nav_switch");
     setBagianIdx(clamped);
     saveCheckpoint(1, clamped);
   };
@@ -667,10 +668,12 @@ export function MateriDetail({ id }: { id: number }) {
       };
     });
     reward(REWARD.materi.xp, REWARD.materi.coins, `Materi ${id} selesai!`);
+    sfx("materi_done");
     setJustCompleted(true);
   };
 
   const goStep = (n: number) => {
+    sfx("nav_switch");
     if (n === 4) {
       // Mulai Cek Pemahaman selalu dari soal 1
       setCi(0);
@@ -727,7 +730,10 @@ export function MateriDetail({ id }: { id: number }) {
               </button>
               <button
                 type="button"
-                onClick={resetToStart}
+                onClick={() => {
+                  sfx("ui_click");
+                  resetToStart();
+                }}
                 className="min-btn min-btn-ghost !text-xs"
               >
                 Mulai dari awal
@@ -803,9 +809,9 @@ export function MateriDetail({ id }: { id: number }) {
               <div className="min-card flex flex-col items-center gap-6 p-5 sm:p-8 md:flex-row">
                 <Tilt3D maxDeg={8} className="shrink-0">
                   {dialog.pembicara === "pet" ? (
-                    <Mascot className="size-36 animate-breathe sm:size-44 md:size-48" interactive mood="happy" />
+                    <Mascot className="size-32 sm:size-44 md:size-48" interactive mood="happy" />
                   ) : (
-                    <Researcher kind={d.profile.character} mood="happy" interactive className="h-44 w-auto animate-breathe sm:h-52" />
+                    <Researcher kind={d.profile.character} mood="happy" interactive className="h-40 w-auto sm:h-52" />
                   )}
                 </Tilt3D>
 
@@ -854,7 +860,10 @@ export function MateriDetail({ id }: { id: number }) {
                     {!typingDone ? (
                       <button
                         type="button"
-                        onClick={() => setTypingDone(true)}
+                        onClick={() => {
+                          sfx("ui_click");
+                          setTypingDone(true);
+                        }}
                         className="cursor-pointer text-xs font-bold text-[var(--min-link)] underline"
                       >
                         Tampilkan teks penuh

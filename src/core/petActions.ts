@@ -106,7 +106,10 @@ export function usePetActions() {
   };
 
   const buy = (it: PetItem): boolean => {
-    if (it.tipe === "aksesori" && d.pet.items.includes(it.id)) return false;
+    if (it.tipe === "aksesori") {
+      notify("info", "Aksesori pet segera hadir (Coming Soon).");
+      return false;
+    }
     if (d.stats.coins < it.harga) {
       sfx("wrong");
       notify("info", "Koin belum cukup. Kumpulkan koin lewat materi, kuis, dan game!");

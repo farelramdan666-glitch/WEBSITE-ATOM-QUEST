@@ -136,6 +136,7 @@ interface Ctx {
   logoutStudent: () => Promise<void>;
   completeClassStep: (kodeKelas: string, absen: number, kelasDoc: KelasDoc) => Promise<AccessStage>;
   selectCharacterStep: (character: Character, displayName?: string) => void;
+  goBackOnboardingStep: (target: "login" | "kelas_terverifikasi") => void;
   completeNamaPetStep: (displayName: string, petType: PetType, petName: string) => void;
   linkLegacyProgress: () => void;
   dismissLegacyPrompt: () => void;
@@ -664,6 +665,30 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [persistAccount]
   );
 
+  const goBackOnboardingStep = useCallback(
+    (target: "login" | "kelas_terverifikasi") => {
+      const curAcc = accountRef.current;
+      if (!curAcc || curAcc.stage === "siap") return;
+      if (target === "login") {
+        persistAccount({
+          ...curAcc,
+          stage: "login",
+          character: undefined,
+          petType: undefined,
+          petName: undefined,
+        });
+      } else {
+        persistAccount({
+          ...curAcc,
+          stage: "kelas_terverifikasi",
+          petType: undefined,
+          petName: undefined,
+        });
+      }
+    },
+    [persistAccount]
+  );
+
   const completeNamaPetStep = useCallback(
     (displayName: string, petType: PetType, petName: string) => {
       const curAcc = accountRef.current;
@@ -801,6 +826,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     logoutStudent,
     completeClassStep,
     selectCharacterStep,
+    goBackOnboardingStep,
     completeNamaPetStep,
     linkLegacyProgress,
     dismissLegacyPrompt,

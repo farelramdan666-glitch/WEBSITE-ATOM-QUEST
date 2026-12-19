@@ -96,8 +96,9 @@ export function WebShell({ children }: { children: ReactNode }) {
     { to: "/home", label: "Beranda", icon: Home },
     { to: "/materi", label: "Materi", icon: BookOpen },
     { to: "/lab", label: "Lab", icon: FlaskConical },
+    { to: "/game", label: "Game", icon: Gamepad2 },
     { to: "/kuis", label: "Kuis", icon: CheckSquare },
-    gamifikasiOn ? { to: "/pet", label: "Pet", icon: PawPrint } : { to: "/game", label: "Game", icon: Gamepad2 },
+    ...(gamifikasiOn ? [{ to: "/pet", label: "Pet", icon: PawPrint }] : []),
   ];
 
   const navTo = (to: string) => {
@@ -208,13 +209,11 @@ export function WebShell({ children }: { children: ReactNode }) {
                 <button type="button" role="menuitem" onClick={() => navTo("/profil")} className="min-h-[44px] cursor-pointer rounded-xl px-3.5 py-2 text-left font-display text-[15px] font-semibold text-[var(--min-text)] hover:bg-[var(--min-surface-alt)]">
                   Profil
                 </button>
-                <button type="button" role="menuitem" onClick={() => navTo("/game")} className="min-h-[44px] cursor-pointer rounded-xl px-3.5 py-2 text-left font-display text-[15px] font-semibold text-[var(--min-text)] hover:bg-[var(--min-surface-alt)] lg:hidden">
-                  Arena Game
-                </button>
                 <button
                   type="button"
                   role="menuitem"
                   onClick={() => {
+                    sfx("ui_click");
                     setMenuOpen(false);
                     setSettingsOpen(true);
                   }}
@@ -226,6 +225,7 @@ export function WebShell({ children }: { children: ReactNode }) {
                   type="button"
                   role="menuitem"
                   onClick={() => {
+                    sfx("ui_click");
                     setMenuOpen(false);
                     setPetunjukOpen(true);
                   }}
@@ -237,6 +237,7 @@ export function WebShell({ children }: { children: ReactNode }) {
                   type="button"
                   role="menuitem"
                   onClick={() => {
+                    sfx("ui_click");
                     setMenuOpen(false);
                     setTujuanOpen(true);
                   }}
@@ -252,6 +253,7 @@ export function WebShell({ children }: { children: ReactNode }) {
                   type="button"
                   role="menuitem"
                   onClick={() => {
+                    sfx("ui_click");
                     setMenuOpen(false);
                     setExitOpen(true);
                   }}
@@ -281,14 +283,14 @@ export function WebShell({ children }: { children: ReactNode }) {
       {/* Tab bawah untuk HP & tablet (<1024px) dengan indikator meluncur */}
       <nav
         aria-label="Menu bawah"
-        className="fixed inset-x-0 bottom-0 z-25 border-t border-[var(--min-border)] bg-[var(--nav-bg)] px-2 pt-1.5 pb-[max(8px,env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-25 border-t border-[var(--min-border)] bg-[var(--nav-bg)] px-1.5 pt-1.5 pb-[max(8px,env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden"
       >
         <SlidingTabs
           role="navigation"
           ariaLabel="Menu bawah"
           fullWidth
           className="!border-0 !bg-transparent !p-0 !shadow-none"
-          itemClassName="!min-h-[50px] !flex-col !gap-0.5 !px-1 !py-1 !text-[11px]"
+          itemClassName="!min-h-[48px] !flex-col !gap-0.5 !px-0.5 !py-1 !text-[10px] sm:!text-[11px]"
           items={bottomTabs.map((t) => {
             const Icon = t.icon;
             return {
@@ -296,8 +298,8 @@ export function WebShell({ children }: { children: ReactNode }) {
               ariaLabel: t.label,
               label: (
                 <>
-                  <Icon className="size-5 shrink-0" aria-hidden />
-                  <span>{t.label}</span>
+                  <Icon className="size-[18px] shrink-0 sm:size-5" aria-hidden />
+                  <span className="truncate">{t.label}</span>
                 </>
               ),
             };

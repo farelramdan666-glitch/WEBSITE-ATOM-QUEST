@@ -23,7 +23,7 @@ import { Reveal } from "../components/Reveal";
 import { go } from "../core/router";
 import { sfx, startBgm } from "../core/audio";
 import { useApp } from "../core/store";
-import { verifyClassCode } from "../firebase/auth";
+import { OPEN_CLASS_CODE, verifyClassCode } from "../firebase/auth";
 import type { KelasDoc } from "../firebase/firestore";
 import { MATERI } from "../data/materi";
 import { TUJUAN } from "../data/tujuan";
@@ -84,7 +84,7 @@ function HeroPet({ type, label, offsetMs }: { type: "cat" | "fox"; label: string
       }}
       onMouseLeave={() => setReact(null)}
       aria-label={`Sapa pet ${label}`}
-      className="relative z-20 size-[74px] shrink-0 cursor-pointer border-0 bg-transparent p-0 transition-transform duration-150 hover:-translate-y-1 hover:scale-105 sm:size-[92px] lg:size-[104px]"
+      className="relative z-20 size-[64px] shrink-0 cursor-pointer border-0 bg-transparent p-0 transition-transform duration-150 hover:-translate-y-1 hover:scale-105 sm:size-[90px] lg:size-[104px]"
     >
       {sparkId !== null && (
         <div key={sparkId} className="pointer-events-none absolute inset-x-0 -top-4 z-30 flex justify-center gap-1" aria-hidden>
@@ -468,6 +468,7 @@ export function KelasCodePage() {
   const [failCount, setFailCount] = useState(0);
   const [lockUntil, setLockUntil] = useState(0);
   const [secLeft, setSecLeft] = useState(0);
+  const [showOpenClass, setShowOpenClass] = useState(false);
 
   useEffect(() => {
     if (!lockUntil) return;
@@ -493,13 +494,13 @@ export function KelasCodePage() {
   const absenNum = /^\d+$/.test(absenClean) ? parseInt(absenClean, 10) : NaN;
   const absenValid = Number.isInteger(absenNum) && absenNum >= 1 && absenNum <= 999;
 
-  const handleVerifyKode = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!canVerify) return;
+  const runVerifyCode = async (codeToCheck: string) => {
+    const normalized = codeToCheck.trim().toUpperCase();
+    if (!normalized || busyVerify || secLeft > 0) return;
     setErrKode("");
     setBusyVerify(true);
     try {
-      const res = await verifyClassCode(trimmedKode);
+      const res = await verifyClassCode(normalized);
       if (!res.ok) {
         const nextFails = failCount + 1;
         setFailCount(nextFails);
@@ -515,10 +516,17 @@ export function KelasCodePage() {
       sfx("login_success");
       setFailCount(0);
       setVerifiedKelas(res.kelas);
+      setShowOpenClass(false);
       notify("ok", `Kelas ${res.kelas.nama} ditemukan.`);
     } finally {
       setBusyVerify(false);
     }
+  };
+
+  const handleVerifyKode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canVerify) return;
+    await runVerifyCode(trimmedKode);
   };
 
   const handleConfirmAbsen = async (e: React.FormEvent) => {
@@ -586,9 +594,10 @@ export function KelasCodePage() {
                 value={kodeInput}
                 disabled={!!verifiedKelas || busyVerify}
                 onChange={(e) => {
-                  setKodeInput(e.target.value.toUpperCase());
+                  setKodeInput(e.target.value);
                   if (errKode) setErrKode("");
                 }}
+                onBlur={() => setKodeInput((v) => v.trim().toUpperCase())}
                 maxLength={16}
                 placeholder="Contoh: KMA-7G4P"
                 className="min-input !min-h-[52px] !text-base font-bold uppercase tracking-wider disabled:opacity-65 sm:!text-lg"
@@ -614,6 +623,48 @@ export function KelasCodePage() {
               <p role="alert" className="rounded-xl bg-[var(--bg-danger-soft)] px-3.5 py-2.5 text-sm font-bold text-[var(--text-danger-soft)]">
                 {errKode}
               </p>
+            )}
+
+            {/* Pemicu kode kelas terbuka (tersembunyi secara default, muncul saat diklik) */}
+            {!verifiedKelas && (
+              <div className="pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    sfx("ui_click");
+                    setShowOpenClass((v) => !v);
+                  }}
+                  aria-expanded={showOpenClass}
+                  className="cursor-pointer border-0 bg-transparent p-0 font-display text-xs font-bold text-[var(--min-link)] underline underline-offset-4 hover:opacity-80 sm:text-sm"
+                >
+                  {showOpenClass ? "Sembunyikan kode kelas terbuka" : "Butuh kode kelas? Lihat kode kelas terbuka"}
+                </button>
+
+                {showOpenClass && (
+                  <div className="animate-pop mt-2.5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--min-border)] bg-[var(--min-surface-alt)] px-4 py-3">
+                    <div className="min-w-0">
+                      <p className="font-display text-xs font-bold uppercase tracking-wider text-[var(--min-muted)]">
+                        Kelas Terbuka
+                      </p>
+                      <p className="mt-0.5 font-display text-base font-extrabold tracking-wider text-[var(--min-text)]">
+                        {OPEN_CLASS_CODE}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={busyVerify || secLeft > 0}
+                      onClick={() => {
+                        sfx("ui_click");
+                        setKodeInput(OPEN_CLASS_CODE);
+                        void runVerifyCode(OPEN_CLASS_CODE);
+                      }}
+                      className="min-btn min-btn-gold !min-h-[40px] shrink-0 !px-4 !text-xs sm:!text-sm"
+                    >
+                      Gunakan Kode
+                    </button>
+                  </div>
+                )}
+              </div>
             )}
           </form>
 
@@ -649,12 +700,13 @@ export function KelasCodePage() {
                   id="absen-input"
                   type="text"
                   inputMode="numeric"
-                  pattern="[0-9]*"
+                  maxLength={3}
                   value={absenInput}
                   onChange={(e) => {
-                    setAbsenInput(e.target.value.replace(/\D/g, "").slice(0, 3));
+                    setAbsenInput(e.target.value);
                     if (errAbsen) setErrAbsen("");
                   }}
+                  onBlur={() => setAbsenInput((v) => v.replace(/\D/g, "").slice(0, 3))}
                   placeholder="1–999"
                   className="min-input mt-1.5 !min-h-[52px] !text-lg font-bold"
                 />
@@ -680,7 +732,7 @@ export function KelasCodePage() {
 
 /* ==================== 3. PILIH KARAKTER -> ZOOM + NAMA (/karakter) ==================== */
 export function KarakterPage() {
-  const { account, selectCharacterStep } = useApp();
+  const { account, selectCharacterStep, goBackOnboardingStep } = useApp();
   const [selected, setSelected] = useState<Character | null>(null);
   const [charName, setCharName] = useState(() => cleanName(account?.auth.displayName || "", 20));
   const [nameErr, setNameErr] = useState("");
@@ -690,6 +742,20 @@ export function KarakterPage() {
   const fallbackName =
     cleanName(account.auth.displayName || "", 20) ||
     (selected === "girl" ? "Peneliti Cewek" : "Peneliti Cowok");
+
+  const handleResetSelection = () => {
+    sfx("nav_switch");
+    setSelected(null);
+    setNameErr("");
+  };
+
+  const handleBackToClass = () => {
+    sfx("nav_switch");
+    setSelected(null);
+    setNameErr("");
+    goBackOnboardingStep("login");
+    go("/kode-kelas");
+  };
 
   const handleConfirm = (e: React.FormEvent) => {
     e.preventDefault();
@@ -753,12 +819,22 @@ export function KarakterPage() {
                   </button>
                 ))}
               </div>
+
+              <div className="relative z-20 mt-8 flex justify-center">
+                <button
+                  type="button"
+                  onClick={handleBackToClass}
+                  className="min-btn min-btn-secondary !min-h-[48px] !px-5 !text-sm sm:!text-base"
+                >
+                  <ArrowLeft className="size-4" /> Kembali ke Data Kelas
+                </button>
+              </div>
             </div>
           ) : (
             <form
               key={selected}
               onSubmit={handleConfirm}
-              className="animate-pop grid items-center gap-8 md:grid-cols-[1.05fr_1fr] md:gap-10"
+              className="animate-pop relative z-10 grid items-center gap-8 md:grid-cols-[1.05fr_1fr] md:gap-10"
             >
               {/* Zoom-in karakter terpilih */}
               <div className="relative flex flex-col items-center justify-center rounded-3xl bg-gradient-to-b from-[var(--min-surface-alt)]/90 to-[var(--min-surface-alt)]/40 px-6 py-8 sm:py-10">
@@ -778,7 +854,7 @@ export function KarakterPage() {
               </div>
 
               {/* Input nama karakter + aksi */}
-              <div className="flex flex-col justify-center space-y-5 text-left">
+              <div className="relative z-20 flex flex-col justify-center space-y-5 text-left">
                 <div>
                   <span className="inline-flex items-center rounded-full bg-[var(--min-tab-active-bg)] px-3.5 py-1 font-display text-xs font-bold text-[var(--min-tab-active-text)] sm:text-sm">
                     {selected === "boy" ? "Peneliti Cowok" : "Peneliti Cewek"}
@@ -818,14 +894,10 @@ export function KarakterPage() {
                   )}
                 </div>
 
-                <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:items-center">
+                <div className="relative z-20 flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:items-center">
                   <button
                     type="button"
-                    onClick={() => {
-                      sfx("nav_switch");
-                      setSelected(null);
-                      setNameErr("");
-                    }}
+                    onClick={handleResetSelection}
                     className="min-btn min-btn-secondary !min-h-[52px] !px-5 !text-base"
                   >
                     <ArrowLeft className="size-4" /> Ganti Karakter
@@ -850,7 +922,7 @@ export function KarakterPage() {
 const PETS: PetType[] = ["fox", "bunny", "cat", "penguin"];
 
 export function NamaPetPage() {
-  const { account, completeNamaPetStep, notify } = useApp();
+  const { account, completeNamaPetStep, goBackOnboardingStep, notify } = useApp();
   const [selectedPet, setSelectedPet] = useState<PetType | null>(null);
   const [petName, setPetName] = useState("");
   const [submitted, setSubmitted] = useState(false);
@@ -860,6 +932,22 @@ export function NamaPetPage() {
   const finalCharName =
     cleanName(account.auth.displayName || "", 20) ||
     (account.character === "girl" ? "Peneliti Cewek" : "Peneliti Cowok");
+
+  const handleResetEgg = () => {
+    sfx("nav_switch");
+    setSelectedPet(null);
+    setPetName("");
+    setSubmitted(false);
+  };
+
+  const handleBackToCharacter = () => {
+    sfx("nav_switch");
+    setSelectedPet(null);
+    setPetName("");
+    setSubmitted(false);
+    goBackOnboardingStep("kelas_terverifikasi");
+    go("/karakter");
+  };
 
   const handleFinish = (e: React.FormEvent) => {
     e.preventDefault();
@@ -894,6 +982,7 @@ export function NamaPetPage() {
                     onClick={() => {
                       sfx("pet_tap");
                       setPetName("");
+                      setSubmitted(false);
                       setSelectedPet(p);
                     }}
                     aria-label={`Pilih telur ${PET_LABEL[p]}`}
@@ -924,13 +1013,10 @@ export function NamaPetPage() {
                 ))}
               </div>
 
-              <div className="mt-8 flex justify-center">
+              <div className="relative z-20 mt-8 flex justify-center">
                 <button
                   type="button"
-                  onClick={() => {
-                    sfx("nav_switch");
-                    go("/karakter");
-                  }}
+                  onClick={handleBackToCharacter}
                   className="min-btn min-btn-secondary !min-h-[48px] !px-5 !text-sm sm:!text-base"
                 >
                   <ArrowLeft className="size-4" /> Kembali ke Karakter
@@ -941,7 +1027,7 @@ export function NamaPetPage() {
             <form
               key={selectedPet}
               onSubmit={handleFinish}
-              className="animate-pop grid items-center gap-8 md:grid-cols-[1fr_1.05fr] md:gap-10"
+              className="animate-pop relative z-10 grid items-center gap-8 md:grid-cols-[1fr_1.05fr] md:gap-10"
             >
               {/* Zoom-in telur terpilih */}
               <div className="relative flex flex-col items-center justify-center rounded-3xl bg-gradient-to-b from-[var(--min-surface-alt)]/90 to-[var(--min-surface-alt)]/40 px-6 py-10 sm:py-12">
@@ -967,7 +1053,7 @@ export function NamaPetPage() {
               </div>
 
               {/* Input nama pet + konfirmasi */}
-              <div className="flex flex-col justify-center space-y-5 text-left">
+              <div className="relative z-20 flex flex-col justify-center space-y-5 text-left">
                 <div>
                   <span className="inline-flex items-center rounded-full bg-[var(--min-gold)]/20 px-3.5 py-1 font-display text-xs font-bold text-[var(--min-text)] sm:text-sm">
                     Telur {PET_LABEL[selectedPet]}
@@ -998,15 +1084,11 @@ export function NamaPetPage() {
                   </p>
                 </div>
 
-                <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:items-center">
+                <div className="relative z-20 flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:items-center">
                   <button
                     type="button"
                     disabled={submitted}
-                    onClick={() => {
-                      sfx("nav_switch");
-                      setSelectedPet(null);
-                      setPetName("");
-                    }}
+                    onClick={handleResetEgg}
                     className="min-btn min-btn-secondary !min-h-[52px] !px-5 !text-base"
                   >
                     <ArrowLeft className="size-4" /> Ganti Telur
