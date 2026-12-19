@@ -793,11 +793,6 @@ textarea {
   background: #d6e7fb url("/aset-asli/hero-lab-light.jpg") center 76% / cover no-repeat;
   box-shadow: 0 4px 0 var(--min-card-edge), 0 12px 28px rgba(9, 32, 109, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.7);
 }
-@media (min-width: 1024px) {
-  .hero-card {
-    min-height: clamp(340px, 34vw, 440px);
-  }
-}
 .hero-card::before {
   content: "";
   position: absolute;

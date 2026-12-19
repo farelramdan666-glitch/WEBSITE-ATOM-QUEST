@@ -232,7 +232,7 @@ export function GuruLoginPage() {
                 value={sekolah}
                 onChange={(e) => setSekolah(e.target.value)}
                 maxLength={100}
-                placeholder="Contoh: SMAN 1 Maospati"
+                placeholder="Nama sekolah (SMA / MA)"
                 className="min-input"
               />
             </label>

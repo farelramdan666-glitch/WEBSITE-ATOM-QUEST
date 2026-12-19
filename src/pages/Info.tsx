@@ -296,7 +296,7 @@ export function ProfilPage() {
         <SectionCard title="Tentang">
           <div className="prose-atom">
             <p>
-              <strong>ATOM QUEST: Petualangan Struktur Atom</strong> (v2.1.0) adalah media pembelajaran interaktif Kimia Kelas X (Fase E) untuk SMAN 1 Maospati, dikembangkan oleh mahasiswa S1 Teknologi Pendidikan, FIP UNESA pada Mata Kuliah Pengembangan Multimedia Interaktif.
+              <strong>ATOM QUEST: Petualangan Struktur Atom</strong> (v2.1.0) adalah media pembelajaran interaktif Kimia Kelas X (Fase E) untuk SMA / MA, dikembangkan oleh mahasiswa S1 Teknologi Pendidikan, FIP UNESA pada Mata Kuliah Pengembangan Multimedia Interaktif.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">

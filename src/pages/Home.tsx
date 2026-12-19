@@ -145,12 +145,12 @@ export function HomePage() {
           </div>
         </div>
 
-        {/* Karakter & Pet / Telur dalam formasi trainer + partner rapat di garis lantai */}
-        <div className="relative z-10 flex min-h-[250px] items-end justify-center px-4 pb-6 pt-12 sm:min-h-[290px] sm:pb-7 lg:min-h-[340px] lg:justify-center lg:pb-8">
+        {/* Karakter & Pet / Telur dalam formasi trainer + partner rapat di depan lantai */}
+        <div className="relative z-10 flex min-h-[235px] items-end justify-center px-4 pb-4 pt-10 sm:min-h-[268px] sm:pb-5 lg:min-h-[296px] lg:pb-5">
           {gamifikasiOn && (
             <div
               key={tip}
-              className="animate-pop absolute right-3 top-3 z-20 max-w-[190px] rounded-2xl border-[1.5px] border-[var(--min-border-strong)] bg-[var(--bubble-fill)] px-3 py-1.5 text-center font-display text-xs font-bold leading-snug text-[var(--min-text)] shadow-[var(--min-shadow)] sm:right-6 sm:top-5 sm:max-w-[235px] sm:text-sm"
+              className="animate-pop absolute right-3 top-3 z-20 max-w-[190px] rounded-2xl border-[1.5px] border-[var(--min-border-strong)] bg-[var(--bubble-fill)] px-3 py-1.5 text-center font-display text-xs font-bold leading-snug text-[var(--min-text)] shadow-[var(--min-shadow)] sm:right-6 sm:top-4 sm:max-w-[235px] sm:text-sm"
             >
               {tip}
               {heroSpeech?.delta && (
@@ -161,8 +161,8 @@ export function HomePage() {
             </div>
           )}
 
-          <div className="relative z-10 flex items-end justify-center">
-            <div className="h-[192px] w-[134px] shrink-0 sm:h-[234px] sm:w-[164px] lg:h-[256px] lg:w-[180px]">
+          <div className="relative z-10 flex translate-y-1 items-end justify-center">
+            <div className="relative z-10 h-[204px] w-[142px] shrink-0 sm:h-[238px] sm:w-[166px] lg:h-[262px] lg:w-[184px]">
               <Researcher
                 kind={d.profile.character}
                 mood="happy"
@@ -183,7 +183,7 @@ export function HomePage() {
                 onPointerLeave={cancelLongPress}
                 onPointerCancel={cancelLongPress}
                 aria-label={`${d.pet.name}, ketuk atau tahan untuk mengelus (${STAGE_NAME[stage]})`}
-                className="group relative -ml-5 shrink-0 cursor-pointer select-none border-0 bg-transparent p-0 focus-visible:outline-royal sm:-ml-6"
+                className="group relative z-20 -ml-6 translate-y-1 shrink-0 cursor-pointer select-none border-0 bg-transparent p-0 focus-visible:outline-royal sm:-ml-7"
               >
                 {(heroHearts !== null || petHop) && (
                   <div key={heroHearts ?? "hop"} className="pointer-events-none absolute inset-x-0 -top-6 z-20 flex justify-center gap-1" aria-hidden>

@@ -147,10 +147,10 @@ function HeroPet({ type, label, offsetMs }: { type: "cat" | "fox"; label: string
 
 function HeroCast() {
   return (
-    <div className="relative mx-auto flex w-full max-w-[440px] items-end justify-center px-1 pb-2 pt-8 sm:pt-10 lg:pb-3">
-      {/* Formasi rapat trainer + partner di atas garis lantai laboratorium */}
+    <div className="relative mx-auto flex w-full max-w-[440px] items-end justify-center px-1 pb-1 pt-4 sm:pt-5 lg:translate-y-2">
+      {/* Formasi rapat Trainer + Partner maju ke depan di area lantai laboratorium */}
       <div className="relative z-10 flex items-end justify-center">
-        <div className="-mr-3.5 sm:-mr-4">
+        <div className="relative z-20 -mr-5 translate-y-1 sm:-mr-6">
           <HeroPet type="cat" label="Kucing Hiu" offsetMs={400} />
         </div>
         <Researcher
@@ -160,7 +160,7 @@ function HeroCast() {
           groundShadow
           idleOffsetMs={0}
           idleIntensity="subtle"
-          className="relative z-10 -mr-2 h-[160px] w-[114px] shrink-0 sm:h-[208px] sm:w-[150px] lg:h-[232px] lg:w-[166px]"
+          className="relative z-10 -mr-3 h-[184px] w-[132px] shrink-0 sm:h-[224px] sm:w-[162px] lg:h-[248px] lg:w-[178px]"
         />
         <Researcher
           kind="girl"
@@ -169,9 +169,9 @@ function HeroCast() {
           groundShadow
           idleOffsetMs={1400}
           idleIntensity="subtle"
-          className="relative z-10 -ml-2 h-[160px] w-[114px] shrink-0 sm:h-[208px] sm:w-[150px] lg:h-[232px] lg:w-[166px]"
+          className="relative z-10 -ml-3 h-[184px] w-[132px] shrink-0 sm:h-[224px] sm:w-[162px] lg:h-[248px] lg:w-[178px]"
         />
-        <div className="-ml-3.5 sm:-ml-4">
+        <div className="relative z-20 -ml-5 translate-y-1 sm:-ml-6">
           <HeroPet type="fox" label="Rubah" offsetMs={2100} />
         </div>
       </div>
@@ -321,10 +321,10 @@ export function PublicHomePage() {
 
       <main className="relative z-10 mx-auto max-w-[1180px] space-y-8 px-4 py-6 sm:px-6 sm:py-8">
         {/* Hero Publik */}
-        <section id="login-box" className="hero-card grid items-center gap-8 px-6 py-8 sm:px-10 sm:py-11 lg:grid-cols-[1.08fr_0.92fr] lg:gap-12">
-          <div className="relative z-10 space-y-4">
+        <section id="login-box" className="hero-card grid items-center gap-6 px-5 py-6 sm:px-9 sm:py-8 lg:grid-cols-[1.1fr_0.9fr] lg:gap-8">
+          <div className="relative z-10 space-y-3.5">
             <span className="inline-block rounded-full border border-[var(--min-border)] bg-[var(--min-surface)] px-3.5 py-1 font-display text-xs font-bold uppercase tracking-wider text-[var(--min-link)]">
-              Kimia Kelas X · SMAN 1 Maospati
+              Kimia Kelas X · SMA / MA
             </span>
             <h1 data-page-title tabIndex={-1} className="font-display text-3xl leading-[1.1] font-bold text-[var(--min-text)] focus:outline-none sm:text-5xl">
               Jelajahi Dunia Struktur Atom Secara Interaktif

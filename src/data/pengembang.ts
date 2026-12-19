@@ -5,10 +5,10 @@ export interface AnggotaTim {
 
 export const PENGEMBANG_INFO = {
   namaProyek: "ATOM QUEST: Petualangan Struktur Atom",
-  tagline: "Media pembelajaran interaktif Kimia Kelas X (Fase E) — SMAN 1 Maospati.",
+  tagline: "Media pembelajaran interaktif Kimia Kelas X (Fase E) — SMA / MA.",
   tujuanSingkat:
     "Membantu peserta didik memahami perkembangan model atom, partikel subatomik, lambang unsur, konfigurasi elektron, sistem periodik unsur, serta sifat keperiodikan unsur secara aktif dan menyenangkan.",
-  sasaranPengguna: "Kimia Kelas X (Fase E), SMAN 1 Maospati",
+  sasaranPengguna: "Kimia Kelas X (Fase E), SMA / MA",
   identitasAkademik: {
     prodi: "S1 Teknologi Pendidikan",
     fakultas: "FIP UNESA",
