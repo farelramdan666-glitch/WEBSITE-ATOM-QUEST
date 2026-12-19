@@ -121,16 +121,16 @@ function HeroPet({ type, label, offsetMs }: { type: "cat" | "fox"; label: string
           </span>
         </div>
       )}
-      {/* Ground contact shadow lembut menyatu ke lantai: mengecil halus saat pet memantul */}
+      {/* Ground contact shadow menempel tepat di bawah telapak pet tanpa celah */}
       <span
         aria-hidden
         className={cn(
-          "pointer-events-none absolute inset-x-[14%] bottom-[2px] z-0 h-3.5 rounded-full blur-[2px] transition-all duration-200",
-          hop ? "scale-x-75 opacity-40" : "scale-x-100 opacity-95"
+          "pointer-events-none absolute inset-x-[14%] bottom-[6px] z-0 h-3 rounded-full blur-[1.5px] transition-all duration-200",
+          hop ? "scale-x-75 opacity-35" : "scale-x-100 opacity-95"
         )}
         style={{
           background:
-            "radial-gradient(ellipse at center, rgba(9, 32, 109, 0.36) 0%, rgba(9, 32, 109, 0.15) 48%, transparent 76%)",
+            "radial-gradient(closest-side, rgba(9, 32, 109, 0.34), rgba(9, 32, 109, 0.12) 60%, transparent 100%)",
         }}
       />
       <div className={cn("relative z-10 size-full", hop && "animate-hop")}>
