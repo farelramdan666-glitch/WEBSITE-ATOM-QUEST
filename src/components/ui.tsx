@@ -153,11 +153,51 @@ export function Modal({ open, onClose, title, children, actions }: { open: boole
   }, [open]);
   if (!open) return null;
   const content = (
-    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-navy/50 p-4 backdrop-blur-[2px]" onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
-      <div ref={boxRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} className="glass animate-pop max-h-[90vh] w-full max-w-lg overflow-y-auto p-6 focus:outline-none">
-        {title && <h2 className="mb-3 text-center font-display text-2xl font-bold text-[var(--min-text)]">{title}</h2>}
-        <div className="text-[var(--min-text)]">{children}</div>
-        {actions && <div className="mt-5 flex flex-wrap justify-center gap-3">{actions}</div>}
+    <div
+      className="fixed inset-0 z-[90] flex items-center justify-center bg-navy/50 px-3 pt-[max(12px,env(safe-area-inset-top))] pb-[max(12px,env(safe-area-inset-bottom))] backdrop-blur-[2px] sm:p-4"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget && onClose) {
+          sfx("ui_click");
+          onClose();
+        }
+      }}
+    >
+      <div
+        ref={boxRef}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title || "Dialog"}
+        className="glass animate-pop flex max-h-[85dvh] w-full max-w-[92vw] flex-col overflow-hidden !p-0 focus:outline-none sm:max-w-lg"
+      >
+        {(title || onClose) && (
+          <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-[var(--min-border)] bg-[var(--min-surface)]/95 px-4 py-3 backdrop-blur-md sm:px-6 sm:py-3.5">
+            <h2 className="min-w-0 flex-1 truncate font-display text-lg font-bold text-[var(--min-text)] sm:text-xl">
+              {title ?? ""}
+            </h2>
+            {onClose && (
+              <button
+                type="button"
+                aria-label="Tutup popup"
+                onClick={() => {
+                  sfx("ui_click");
+                  onClose();
+                }}
+                className="flex size-11 min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-full border border-[var(--min-border)] bg-[var(--min-surface-alt)] text-[var(--min-text)] transition-colors hover:bg-[var(--min-surface)]"
+              >
+                <X className="size-5" aria-hidden />
+              </button>
+            )}
+          </div>
+        )}
+        <div className="scroll-thin flex-1 overflow-y-auto px-4 py-4 text-[var(--min-text)] sm:px-6 sm:py-5">
+          {children}
+        </div>
+        {actions && (
+          <div className="flex flex-wrap items-center justify-center gap-3 border-t border-[var(--min-border)] bg-[var(--min-surface)]/95 px-4 py-3 sm:px-6 sm:py-3.5">
+            {actions}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -392,20 +432,107 @@ export function StatusBar() {
 
 export function SettingsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { settings, setSettings } = useApp();
+  const [isNativeFs, setIsNativeFs] = useState(false);
+  const [focusWide, setFocusWide] = useState(() =>
+    typeof document !== "undefined" ? document.documentElement.dataset.wideMode === "true" : false
+  );
+  const [fsNote, setFsNote] = useState("");
+
+  useEffect(() => {
+    const syncFs = () => {
+      const doc = document as Document & { webkitFullscreenElement?: Element | null };
+      const active = Boolean(document.fullscreenElement || doc.webkitFullscreenElement);
+      setIsNativeFs(active);
+      if (!active) {
+        setFsNote((prev) => (prev.includes("Layar penuh aktif") ? "" : prev));
+      }
+    };
+    syncFs();
+    document.addEventListener("fullscreenchange", syncFs);
+    document.addEventListener("webkitfullscreenchange", syncFs);
+    return () => {
+      document.removeEventListener("fullscreenchange", syncFs);
+      document.removeEventListener("webkitfullscreenchange", syncFs);
+    };
+  }, []);
+
+  const fsActive = isNativeFs || focusWide;
+
+  const toggleFullscreen = async () => {
+    sfx("ui_click");
+    const doc = document as Document & {
+      webkitFullscreenElement?: Element | null;
+      webkitExitFullscreen?: () => Promise<void> | void;
+    };
+    const rootEl = document.documentElement as HTMLElement & {
+      webkitRequestFullscreen?: () => Promise<void> | void;
+    };
+
+    if (fsActive) {
+      try {
+        if (document.fullscreenElement && document.exitFullscreen) {
+          await document.exitFullscreen();
+        } else if (doc.webkitFullscreenElement && doc.webkitExitFullscreen) {
+          await doc.webkitExitFullscreen();
+        }
+      } catch {
+        // abaikan
+      }
+      delete document.documentElement.dataset.wideMode;
+      setFocusWide(false);
+      setIsNativeFs(false);
+      setFsNote("Mode layar penuh dinonaktifkan.");
+      return;
+    }
+
+    try {
+      if (rootEl.requestFullscreen) {
+        await rootEl.requestFullscreen();
+        setIsNativeFs(true);
+        setFsNote("Layar penuh aktif (tekan Esc untuk keluar).");
+        return;
+      }
+      if (rootEl.webkitRequestFullscreen) {
+        await rootEl.webkitRequestFullscreen();
+        setIsNativeFs(true);
+        setFsNote("Layar penuh aktif.");
+        return;
+      }
+    } catch {
+      // Fallback ke Mode Fokus Layar Lebar (mis. iOS Safari / WebKit)
+    }
+
+    document.documentElement.dataset.wideMode = "true";
+    setFocusWide(true);
+    setFsNote("Perangkat memakai Mode Fokus Layar Lebar sebagai pengganti layar penuh.");
+  };
+
   const tog = (label: string, on: boolean, f: () => void) => (
     <div className="flex items-center justify-between gap-3 py-2">
-      <span className="font-display text-lg font-bold text-[var(--min-text)]">{label}</span>
-      <button role="switch" aria-checked={on} aria-label={label} onClick={f} className={`relative h-8 w-14 cursor-pointer rounded-full border border-[var(--min-border-strong)] transition-colors ${on ? "bg-[var(--min-primary)]" : "bg-[var(--min-track)]"}`}>
+      <span className="font-display text-base font-bold text-[var(--min-text)] sm:text-lg">{label}</span>
+      <button role="switch" aria-checked={on} aria-label={label} onClick={f} className={`relative h-8 w-14 shrink-0 cursor-pointer rounded-full border border-[var(--min-border-strong)] transition-colors ${on ? "bg-[var(--min-primary)]" : "bg-[var(--min-track)]"}`}>
         <span className={`absolute top-0.5 size-6.5 rounded-full bg-white shadow-xs transition-all ${on ? "left-7" : "left-0.5"}`} />
       </button>
     </div>
   );
   return (
     <Modal open={open} onClose={onClose} title="Pengaturan" actions={<Button onClick={onClose}>Selesai</Button>}>
-      {tog("Musik latar (BGM)", settings.music, () => setSettings({ music: !settings.music }))}
-      {tog("Efek suara (SFX)", settings.sfx, () => setSettings({ sfx: !settings.sfx }))}
+      {tog("Musik latar (BGM)", settings.music, () => {
+        sfx("ui_click");
+        setSettings({ music: !settings.music });
+      })}
+      {tog("Efek suara (SFX)", settings.sfx, () => {
+        sfx("ui_click");
+        setSettings({ sfx: !settings.sfx });
+      })}
+      {tog("Layar Penuh", fsActive, () => void toggleFullscreen())}
+      {fsNote && (
+        <p role="status" className="mb-2 rounded-xl border border-[var(--min-border)] bg-[var(--min-surface-alt)] px-3 py-2 text-xs font-semibold text-[var(--min-muted)]">
+          {fsNote}
+        </p>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3 py-2">
-        <span className="font-display text-lg font-bold">Tema tampilan</span>
+        <span className="font-display text-base font-bold sm:text-lg">Tema tampilan</span>
         <div className="flex items-center gap-1.5">
           {(
             [
@@ -417,7 +544,10 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
             <button
               key={val}
               type="button"
-              onClick={() => setSettings({ theme: val })}
+              onClick={() => {
+                sfx("ui_click");
+                setSettings({ theme: val });
+              }}
               aria-pressed={(settings.theme ?? "auto") === val}
               className={cn(
                 "min-h-[40px] cursor-pointer rounded-full border-2 px-3 py-1 font-display text-xs font-bold transition-colors",
@@ -430,7 +560,7 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
         </div>
       </div>
       <div className="flex items-center justify-between gap-3 py-2">
-        <span className="font-display text-lg font-bold">Ukuran teks</span>
+        <span className="font-display text-base font-bold sm:text-lg">Ukuran teks</span>
         <div className="flex items-center gap-2">
           <Button round variant="secondary" aria-label="Perkecil teks" disabled={settings.fontScale <= 0.9} onClick={() => setSettings({ fontScale: Math.max(0.9, +(settings.fontScale - 0.1).toFixed(1)) })}>
             <Minus className="size-5" />
@@ -441,7 +571,9 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
           </Button>
         </div>
       </div>
-      <p className="mt-2 text-sm">Animasi otomatis berkurang jika perangkatmu memakai mode kurangi gerakan.</p>
+      <p className="mt-2 text-xs font-semibold text-[var(--min-muted)] sm:text-sm">
+        Animasi otomatis berkurang jika perangkatmu memakai mode kurangi gerakan.
+      </p>
     </Modal>
   );
 }
