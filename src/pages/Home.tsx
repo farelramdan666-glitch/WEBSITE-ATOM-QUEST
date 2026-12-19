@@ -145,34 +145,36 @@ export function HomePage() {
           </div>
         </div>
 
-        {/* Karakter & Pet / Telur hidup di kanan dengan ground contact shadow */}
-        <div className="relative z-10 h-[240px] sm:h-[280px] lg:h-[300px]">
-          <div className="absolute bottom-6 left-[8%] h-[192px] w-[132px] sm:left-[12%] sm:h-[236px] sm:w-[162px] lg:h-[256px] lg:w-[176px]">
-            <Researcher
-              kind={d.profile.character}
-              mood="happy"
-              interactive
-              groundShadow
-              idleOffsetMs={300}
-              idleIntensity="normal"
-              className="size-full"
-            />
-          </div>
-
+        {/* Karakter & Pet / Telur dalam formasi trainer + partner rapat di garis lantai */}
+        <div className="relative z-10 flex min-h-[250px] items-end justify-center px-4 pb-6 pt-12 sm:min-h-[290px] sm:pb-7 lg:min-h-[340px] lg:justify-center lg:pb-8">
           {gamifikasiOn && (
-            <>
-              <div
-                key={tip}
-                className="animate-pop absolute right-3 top-3 z-20 max-w-[185px] rounded-2xl border-[1.5px] border-[var(--min-border-strong)] bg-[var(--bubble-fill)] px-3 py-1.5 text-center font-display text-xs font-bold leading-snug text-[var(--min-text)] shadow-[var(--min-shadow)] sm:right-5 sm:top-5 sm:max-w-[230px] sm:text-sm"
-              >
-                {tip}
-                {heroSpeech?.delta && (
-                  <span className="ml-1 inline-block rounded-full bg-[var(--min-gold)] px-1.5 py-0.5 text-[10px] font-extrabold text-[var(--min-gold-text)]">
-                    {heroSpeech.delta}
-                  </span>
-                )}
-              </div>
+            <div
+              key={tip}
+              className="animate-pop absolute right-3 top-3 z-20 max-w-[190px] rounded-2xl border-[1.5px] border-[var(--min-border-strong)] bg-[var(--bubble-fill)] px-3 py-1.5 text-center font-display text-xs font-bold leading-snug text-[var(--min-text)] shadow-[var(--min-shadow)] sm:right-6 sm:top-5 sm:max-w-[235px] sm:text-sm"
+            >
+              {tip}
+              {heroSpeech?.delta && (
+                <span className="ml-1 inline-block rounded-full bg-[var(--min-gold)] px-1.5 py-0.5 text-[10px] font-extrabold text-[var(--min-gold-text)]">
+                  {heroSpeech.delta}
+                </span>
+              )}
+            </div>
+          )}
 
+          <div className="relative z-10 flex items-end justify-center">
+            <div className="h-[192px] w-[134px] shrink-0 sm:h-[234px] sm:w-[164px] lg:h-[256px] lg:w-[180px]">
+              <Researcher
+                kind={d.profile.character}
+                mood="happy"
+                interactive
+                groundShadow
+                idleOffsetMs={300}
+                idleIntensity="normal"
+                className="size-full"
+              />
+            </div>
+
+            {gamifikasiOn && (
               <button
                 type="button"
                 onClick={handleTap}
@@ -181,7 +183,7 @@ export function HomePage() {
                 onPointerLeave={cancelLongPress}
                 onPointerCancel={cancelLongPress}
                 aria-label={`${d.pet.name}, ketuk atau tahan untuk mengelus (${STAGE_NAME[stage]})`}
-                className="group absolute bottom-6 right-[10%] cursor-pointer select-none border-0 bg-transparent p-0 focus-visible:outline-royal sm:right-[14%]"
+                className="group relative -ml-5 shrink-0 cursor-pointer select-none border-0 bg-transparent p-0 focus-visible:outline-royal sm:-ml-6"
               >
                 {(heroHearts !== null || petHop) && (
                   <div key={heroHearts ?? "hop"} className="pointer-events-none absolute inset-x-0 -top-6 z-20 flex justify-center gap-1" aria-hidden>
@@ -203,7 +205,7 @@ export function HomePage() {
                 <div
                   className={cn(
                     "relative z-10 transition-transform",
-                    stage === 0 ? "h-[96px] w-[82px] sm:h-[114px] sm:w-[98px] lg:h-[126px] lg:w-[108px]" : "h-[104px] w-[104px] sm:h-[124px] sm:w-[124px] lg:h-[138px] lg:w-[138px]",
+                    stage === 0 ? "h-[92px] w-[78px] sm:h-[108px] sm:w-[92px] lg:h-[118px] lg:w-[100px]" : "h-[98px] w-[98px] sm:h-[118px] sm:w-[118px] lg:h-[132px] lg:w-[132px]",
                     petHop && "animate-hop"
                   )}
                 >
@@ -220,8 +222,8 @@ export function HomePage() {
                   />
                 </div>
               </button>
-            </>
-          )}
+            )}
+          </div>
         </div>
       </section>
 

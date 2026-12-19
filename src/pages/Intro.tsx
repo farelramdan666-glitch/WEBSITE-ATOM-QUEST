@@ -147,9 +147,12 @@ function HeroPet({ type, label, offsetMs }: { type: "cat" | "fox"; label: string
 
 function HeroCast() {
   return (
-    <div className="relative mx-auto flex w-full max-w-[460px] items-end justify-center px-2 pb-4 pt-6">
-      <div className="relative z-10 flex items-end justify-center gap-1.5 sm:gap-2.5">
-        <HeroPet type="cat" label="Kucing Hiu" offsetMs={400} />
+    <div className="relative mx-auto flex w-full max-w-[440px] items-end justify-center px-1 pb-2 pt-8 sm:pt-10 lg:pb-3">
+      {/* Formasi rapat trainer + partner di atas garis lantai laboratorium */}
+      <div className="relative z-10 flex items-end justify-center">
+        <div className="-mr-3.5 sm:-mr-4">
+          <HeroPet type="cat" label="Kucing Hiu" offsetMs={400} />
+        </div>
         <Researcher
           kind="boy"
           mood="happy"
@@ -157,7 +160,7 @@ function HeroCast() {
           groundShadow
           idleOffsetMs={0}
           idleIntensity="subtle"
-          className="relative z-10 -mx-1.5 h-[160px] w-[114px] shrink-0 sm:h-[206px] sm:w-[148px] lg:h-[224px] lg:w-[162px]"
+          className="relative z-10 -mr-2 h-[160px] w-[114px] shrink-0 sm:h-[208px] sm:w-[150px] lg:h-[232px] lg:w-[166px]"
         />
         <Researcher
           kind="girl"
@@ -166,9 +169,11 @@ function HeroCast() {
           groundShadow
           idleOffsetMs={1400}
           idleIntensity="subtle"
-          className="relative z-10 -mx-1.5 h-[160px] w-[114px] shrink-0 sm:h-[206px] sm:w-[148px] lg:h-[224px] lg:w-[162px]"
+          className="relative z-10 -ml-2 h-[160px] w-[114px] shrink-0 sm:h-[208px] sm:w-[150px] lg:h-[232px] lg:w-[166px]"
         />
-        <HeroPet type="fox" label="Rubah" offsetMs={2100} />
+        <div className="-ml-3.5 sm:-ml-4">
+          <HeroPet type="fox" label="Rubah" offsetMs={2100} />
+        </div>
       </div>
     </div>
   );
