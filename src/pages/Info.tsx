@@ -397,7 +397,7 @@ export function ProfilPage() {
             <section className="min-card space-y-3 p-5 sm:p-6">
               <h3 className="font-display text-lg font-bold text-[var(--min-text)]">Tentang Aplikasi</h3>
               <p className="text-sm font-semibold leading-relaxed text-[var(--min-muted)]">
-                <strong className="text-[var(--min-text)]">ATOM QUEST: Petualangan Struktur Atom</strong> (v2.1.0) adalah media pembelajaran interaktif Kimia Kelas X (Fase E) untuk SMA / MA, dikembangkan oleh mahasiswa S1 Teknologi Pendidikan, FIP UNESA.
+                <strong className="text-[var(--min-text)]">ATOM QUEST: Petualangan Struktur Atom</strong> (v2.1.0) adalah media pembelajaran interaktif Kimia Kelas X (Fase E) untuk SMA / MA, dikembangkan oleh mahasiswa S1 Teknologi Pendidikan, Universitas Negeri Surabaya — PSDKU Kampus 5 Magetan.
               </p>
               <button
                 type="button"

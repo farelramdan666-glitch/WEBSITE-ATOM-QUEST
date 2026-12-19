@@ -90,20 +90,34 @@ export function PengembangPage() {
           </section>
         </Reveal>
 
-        {/* Anggota Tim (Nama & NIM saja) */}
+        {/* Daftar Mahasiswa S1 Teknologi Pendidikan — PSDKU Kampus 5 Magetan (urut NIM) */}
         <Reveal delay={120}>
           <section className="glass-soft p-5 sm:p-6">
             <h2 className="mb-4 flex items-center gap-2 font-display text-xl font-bold text-[var(--text-main)]">
               <Users className="size-5 text-[var(--accent)]" aria-hidden /> Tim Pengembang
             </h2>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
               {PENGEMBANG_INFO.anggota.map((a, idx) => (
-                <div key={a.nim} className="rounded-2xl border border-[var(--line)] bg-[var(--surface-soft)] p-4 text-center">
-                  <div className="mx-auto mb-2.5 flex size-12 items-center justify-center rounded-full border-2 border-[var(--navy-ink)] bg-[var(--surface)] font-display text-lg font-bold text-[var(--accent)]">
-                    {idx + 1}
+                <div
+                  key={a.nim}
+                  className="flex flex-col rounded-2xl border border-[var(--line)] bg-[var(--surface-soft)] p-4 text-left"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="flex size-10 shrink-0 items-center justify-center rounded-full border-2 border-[var(--navy-ink)] bg-[var(--surface)] font-display text-base font-bold text-[var(--accent)]">
+                      {idx + 1}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate font-display text-sm font-bold text-[var(--text-main)] sm:text-base">{a.nama}</p>
+                      <p className="text-xs font-bold text-[var(--accent)]">NIM {a.nim}</p>
+                    </div>
                   </div>
-                  <p className="font-display text-sm font-bold text-[var(--text-main)]">{a.nama}</p>
-                  <p className="mt-0.5 text-xs font-bold text-[var(--accent)]">{a.nim}</p>
+                  <p className="mt-2.5 flex items-center gap-1.5 break-all text-xs font-semibold text-[var(--text-muted)]">
+                    <Mail className="size-3.5 shrink-0 text-[var(--accent)]" aria-hidden />
+                    <span>{a.email}</span>
+                  </p>
+                  <p className="mt-2 border-t border-[var(--line)] pt-2 text-xs font-semibold leading-relaxed text-[var(--text-muted)]">
+                    {a.peran}
+                  </p>
                 </div>
               ))}
             </div>
