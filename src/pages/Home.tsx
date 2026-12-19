@@ -145,16 +145,18 @@ export function HomePage() {
           </div>
         </div>
 
-        {/* Karakter & Pet / Telur hidup di kanan */}
+        {/* Karakter & Pet / Telur hidup di kanan dengan ground contact shadow */}
         <div className="relative z-10 h-[240px] sm:h-[280px] lg:h-[300px]">
-          <div
-            className="pointer-events-none absolute inset-x-[6%] bottom-5 h-6 rounded-full"
-            style={{ background: "radial-gradient(closest-side, rgba(9, 32, 109, 0.22), transparent)" }}
-            aria-hidden
-          />
-
-          <div className="absolute bottom-6 left-[6%] h-[195px] w-[125px] sm:left-[10%] sm:h-[245px] sm:w-[160px] lg:h-[265px] lg:w-[175px]">
-            <Researcher kind={d.profile.character} mood="happy" interactive idleOffsetMs={300} idleIntensity="normal" className="size-full" />
+          <div className="absolute bottom-6 left-[8%] h-[192px] w-[132px] sm:left-[12%] sm:h-[236px] sm:w-[162px] lg:h-[256px] lg:w-[176px]">
+            <Researcher
+              kind={d.profile.character}
+              mood="happy"
+              interactive
+              groundShadow
+              idleOffsetMs={300}
+              idleIntensity="normal"
+              className="size-full"
+            />
           </div>
 
           {gamifikasiOn && (
@@ -179,20 +181,29 @@ export function HomePage() {
                 onPointerLeave={cancelLongPress}
                 onPointerCancel={cancelLongPress}
                 aria-label={`${d.pet.name}, ketuk atau tahan untuk mengelus (${STAGE_NAME[stage]})`}
-                className="group absolute bottom-6 right-[7%] cursor-pointer select-none border-0 bg-transparent p-0 focus-visible:outline-royal sm:right-[11%]"
+                className="group absolute bottom-6 right-[10%] cursor-pointer select-none border-0 bg-transparent p-0 focus-visible:outline-royal sm:right-[14%]"
               >
-                {heroHearts !== null && (
-                  <div key={heroHearts} className="pointer-events-none absolute inset-x-0 -top-6 flex justify-center gap-1" aria-hidden>
-                    <span className="animate-emote text-2xl text-[#ff5d7a]">❤️</span>
-                    <span className="animate-emote text-lg text-[#ff5d7a]" style={{ animationDelay: "120ms" }}>
-                      ♥
+                {(heroHearts !== null || petHop) && (
+                  <div key={heroHearts ?? "hop"} className="pointer-events-none absolute inset-x-0 -top-6 z-20 flex justify-center gap-1" aria-hidden>
+                    <span className="animate-emote text-xl text-[#ff5d7a]">{heroHearts !== null ? "❤️" : "✨"}</span>
+                    <span className="animate-emote text-base text-[var(--min-gold)]" style={{ animationDelay: "100ms" }}>
+                      ★
                     </span>
                   </div>
                 )}
+                {/* Ground contact shadow di bawah kaki pet: ikut mengecil saat memantul */}
+                <span
+                  aria-hidden
+                  className={cn(
+                    "pointer-events-none absolute inset-x-[12%] -bottom-1 z-0 h-3.5 rounded-full transition-all duration-200",
+                    petHop ? "scale-x-75 opacity-45" : "scale-x-100 opacity-90"
+                  )}
+                  style={{ background: "radial-gradient(closest-side, rgba(9, 32, 109, 0.34), rgba(9, 32, 109, 0.1) 60%, transparent 100%)" }}
+                />
                 <div
                   className={cn(
-                    "transition-transform",
-                    stage === 0 ? "h-[118px] w-[102px] sm:h-[154px] sm:w-[130px] lg:h-[180px] lg:w-[152px]" : "h-[144px] w-[144px] sm:h-[192px] sm:w-[192px] lg:h-[224px] lg:w-[224px]",
+                    "relative z-10 transition-transform",
+                    stage === 0 ? "h-[96px] w-[82px] sm:h-[114px] sm:w-[98px] lg:h-[126px] lg:w-[108px]" : "h-[104px] w-[104px] sm:h-[124px] sm:w-[124px] lg:h-[138px] lg:w-[138px]",
                     petHop && "animate-hop"
                   )}
                 >
@@ -202,6 +213,8 @@ export function HomePage() {
                     pose={heroPose ?? (hungry ? "sad" : "cheer")}
                     equipped={d.pet.equipped}
                     tired={hungry && petMood(d) !== "happy"}
+                    idleOffsetMs={1100}
+                    idleIntensity="normal"
                     className="size-full"
                     label={d.pet.name}
                   />

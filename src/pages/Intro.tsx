@@ -87,13 +87,18 @@ export function stageToRoute(stage: AccessStage): string {
 function HeroPet({ type, label, offsetMs }: { type: "cat" | "fox"; label: string; offsetMs: number }) {
   const [react, setReact] = useState<PetPose | null>(null);
   const [hop, setHop] = useState(false);
+  const [sparkId, setSparkId] = useState<number | null>(null);
 
   const trigger = () => {
     sfx("pet_tap");
+    const id = Date.now();
     setReact("celebrate");
-    setHop(true);
-    window.setTimeout(() => setHop(false), 480);
-    window.setTimeout(() => setReact(null), 900);
+    setHop(false);
+    setSparkId(id);
+    window.requestAnimationFrame(() => setHop(true));
+    window.setTimeout(() => setHop(false), 540);
+    window.setTimeout(() => setReact(null), 950);
+    window.setTimeout(() => setSparkId((cur) => (cur === id ? null : cur)), 1100);
   };
 
   return (
@@ -106,50 +111,62 @@ function HeroPet({ type, label, offsetMs }: { type: "cat" | "fox"; label: string
       }}
       onMouseLeave={() => setReact(null)}
       aria-label={`Sapa pet ${label}`}
-      className={cn(
-        "relative z-20 size-[76px] shrink-0 cursor-pointer border-0 bg-transparent p-0 transition-transform duration-150 hover:-translate-y-1 hover:scale-105 sm:size-[108px] lg:size-[136px]",
-        hop && "animate-hop"
-      )}
+      className="relative z-20 size-[74px] shrink-0 cursor-pointer border-0 bg-transparent p-0 transition-transform duration-150 hover:-translate-y-1 hover:scale-105 sm:size-[92px] lg:size-[104px]"
     >
-      <PetSprite
-        type={type}
-        stage={1}
-        pose={react ?? "cheer"}
-        idleOffsetMs={offsetMs}
-        idleIntensity="subtle"
-        className="size-full"
-        label={label}
+      {sparkId !== null && (
+        <div key={sparkId} className="pointer-events-none absolute inset-x-0 -top-4 z-30 flex justify-center gap-1" aria-hidden>
+          <span className="animate-emote text-base text-[var(--min-gold)]">✨</span>
+          <span className="animate-emote text-sm text-[#ff5d7a]" style={{ animationDelay: "90ms" }}>
+            ♥
+          </span>
+        </div>
+      )}
+      {/* Ground contact shadow: mengecil & memudar halus saat pet memantul */}
+      <span
+        aria-hidden
+        className={cn(
+          "pointer-events-none absolute inset-x-[14%] -bottom-1 z-0 h-3 rounded-full transition-all duration-200",
+          hop ? "scale-x-75 opacity-45" : "scale-x-100 opacity-90"
+        )}
+        style={{ background: "radial-gradient(closest-side, rgba(9, 32, 109, 0.34), rgba(9, 32, 109, 0.1) 60%, transparent 100%)" }}
       />
+      <div className={cn("relative z-10 size-full", hop && "animate-hop")}>
+        <PetSprite
+          type={type}
+          stage={1}
+          pose={react ?? "cheer"}
+          idleOffsetMs={offsetMs}
+          idleIntensity="subtle"
+          className="size-full"
+          label={label}
+        />
+      </div>
     </button>
   );
 }
 
 function HeroCast() {
   return (
-    <div className="relative mx-auto flex w-full max-w-[500px] items-end justify-center px-2 pb-3 pt-4">
-      {/* Bayangan lantai lembut agar karakter & pet berpijak rapi tanpa menabrak teks */}
-      <div
-        className="pointer-events-none absolute inset-x-4 bottom-1 z-0 h-5 rounded-full"
-        style={{ background: "radial-gradient(closest-side, rgba(9, 32, 109, 0.2), transparent)" }}
-        aria-hidden
-      />
-      <div className="relative z-10 flex items-end justify-center gap-1 sm:gap-2">
+    <div className="relative mx-auto flex w-full max-w-[460px] items-end justify-center px-2 pb-4 pt-6">
+      <div className="relative z-10 flex items-end justify-center gap-1.5 sm:gap-2.5">
         <HeroPet type="cat" label="Kucing Hiu" offsetMs={400} />
         <Researcher
           kind="boy"
           mood="happy"
           interactive
+          groundShadow
           idleOffsetMs={0}
           idleIntensity="subtle"
-          className="relative z-10 -mx-2 h-[156px] w-[112px] shrink-0 sm:h-[205px] sm:w-[148px] lg:h-[228px] lg:w-[164px]"
+          className="relative z-10 -mx-1.5 h-[160px] w-[114px] shrink-0 sm:h-[206px] sm:w-[148px] lg:h-[224px] lg:w-[162px]"
         />
         <Researcher
           kind="girl"
           mood="happy"
           interactive
+          groundShadow
           idleOffsetMs={1400}
           idleIntensity="subtle"
-          className="relative z-10 -mx-2 h-[156px] w-[112px] shrink-0 sm:h-[205px] sm:w-[148px] lg:h-[228px] lg:w-[164px]"
+          className="relative z-10 -mx-1.5 h-[160px] w-[114px] shrink-0 sm:h-[206px] sm:w-[148px] lg:h-[224px] lg:w-[162px]"
         />
         <HeroPet type="fox" label="Rubah" offsetMs={2100} />
       </div>
@@ -299,7 +316,7 @@ export function PublicHomePage() {
 
       <main className="relative z-10 mx-auto max-w-[1180px] space-y-8 px-4 py-6 sm:px-6 sm:py-8">
         {/* Hero Publik */}
-        <section id="login-box" className="hero-card grid items-center gap-6 px-5 py-7 sm:px-10 sm:py-10 lg:grid-cols-[1.15fr_0.85fr]">
+        <section id="login-box" className="hero-card grid items-center gap-8 px-6 py-8 sm:px-10 sm:py-11 lg:grid-cols-[1.08fr_0.92fr] lg:gap-12">
           <div className="relative z-10 space-y-4">
             <span className="inline-block rounded-full border border-[var(--min-border)] bg-[var(--min-surface)] px-3.5 py-1 font-display text-xs font-bold uppercase tracking-wider text-[var(--min-link)]">
               Kimia Kelas X · SMAN 1 Maospati

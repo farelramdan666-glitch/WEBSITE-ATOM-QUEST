@@ -19,6 +19,7 @@ export function Researcher({
   speech,
   idleOffsetMs = 0,
   idleIntensity = "normal",
+  groundShadow = false,
   className = "",
 }: {
   kind: Character;
@@ -28,15 +29,18 @@ export function Researcher({
   speech?: string;
   idleOffsetMs?: number;
   idleIntensity?: "subtle" | "normal";
+  groundShadow?: boolean;
   className?: string;
 }) {
   const [reactPose, setReactPose] = useState<null | "wave" | "thumbs" | "jump">(null);
+  const [bouncing, setBouncing] = useState(false);
+  const [sparkId, setSparkId] = useState<number | null>(null);
   const [hovered, setHovered] = useState(false);
   const [bubble, setBubble] = useState<string | null>(null);
   const [fallback, setFallback] = useState(false);
   const lastHoverSfx = useRef(0);
 
-  const isReacting = pose === "jump" || reactPose !== null;
+  const isReacting = pose === "jump" || reactPose !== null || bouncing;
   const micro = useMicroIdle({
     enabled: !isReacting && !hovered,
     offsetMs: idleOffsetMs + (kind === "girl" ? 1300 : 200),
@@ -47,8 +51,14 @@ export function Researcher({
     if (!interactive) return;
     sfx("ui_click");
     const next: "wave" | "thumbs" | "jump" = Math.random() < 0.45 ? "wave" : Math.random() < 0.75 ? "thumbs" : "jump";
+    const id = Date.now();
     setReactPose(next);
-    window.setTimeout(() => setReactPose((cur) => (cur === next ? null : cur)), 780);
+    setBouncing(false);
+    setSparkId(id);
+    window.requestAnimationFrame(() => setBouncing(true));
+    window.setTimeout(() => setBouncing(false), 540);
+    window.setTimeout(() => setReactPose((cur) => (cur === next ? null : cur)), 820);
+    window.setTimeout(() => setSparkId((cur) => (cur === id ? null : cur)), 1100);
     const msg = speech || GREETINGS[Math.floor(Math.random() * GREETINGS.length)];
     setBubble(msg);
     window.setTimeout(() => setBubble((cur) => (cur === msg ? null : cur)), 2200);
@@ -124,6 +134,24 @@ export function Researcher({
           {bubble}
         </span>
       )}
+      {sparkId !== null && (
+        <div key={sparkId} className="pointer-events-none absolute inset-x-0 top-1 z-20 flex justify-center gap-2" aria-hidden>
+          <span className="animate-emote text-base text-[var(--min-gold)]">✨</span>
+          <span className="animate-emote text-sm text-[var(--min-primary)]" style={{ animationDelay: "90ms" }}>
+            ★
+          </span>
+        </div>
+      )}
+      {groundShadow && (
+        <span
+          aria-hidden
+          className={cn(
+            "pointer-events-none absolute inset-x-[16%] -bottom-1 z-0 h-3.5 rounded-full transition-all duration-200",
+            bouncing ? "scale-x-75 opacity-45" : "scale-x-100 opacity-90"
+          )}
+          style={{ background: "radial-gradient(closest-side, rgba(9, 32, 109, 0.32), rgba(9, 32, 109, 0.1) 60%, transparent 100%)" }}
+        />
+      )}
       <img
         src={src}
         alt={kind === "girl" ? "Karakter peneliti cewek" : "Karakter peneliti cowok"}
@@ -131,9 +159,9 @@ export function Researcher({
         onError={() => setFallback(true)}
         style={imgStyle}
         className={cn(
-          "h-full w-full object-contain drop-shadow-[0_12px_18px_rgba(9,32,109,0.22)]",
-          reactPose === "jump" && "animate-hop",
-          hovered && !reactPose && "-translate-y-1 scale-[1.03] transition-transform duration-150"
+          "relative z-10 h-full w-full object-contain drop-shadow-[0_10px_14px_rgba(9,32,109,0.18)]",
+          bouncing && "animate-hop",
+          hovered && !bouncing && "-translate-y-1 scale-[1.03] transition-transform duration-150"
         )}
       />
     </div>
