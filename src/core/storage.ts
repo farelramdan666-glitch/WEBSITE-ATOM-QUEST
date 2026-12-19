@@ -162,13 +162,38 @@ export function markLegacyHandled(uid: string) {
 
 export const defaultSettings: Settings = { music: true, sfx: true, fontScale: 1, theme: "auto", tim: "", dosen: "" };
 
+/**
+ * Deteksi perangkat HP untuk menetapkan default Ukuran Teks (90% di HP, 100% di desktop/laptop)
+ * bila pengguna belum pernah menyimpan pilihan manual di localStorage.
+ */
+export function isMobilePhoneDevice(): boolean {
+  if (typeof window === "undefined") return false;
+  const coarseNarrow =
+    Boolean(window.matchMedia?.("(hover: none) and (pointer: coarse)")?.matches) &&
+    Boolean(window.matchMedia?.("(max-width: 768px)")?.matches);
+  const nav = navigator as Navigator & { userAgentData?: { mobile?: boolean } };
+  const uaMobile = nav.userAgentData?.mobile === true;
+  const uaRegex = /Android|iPhone|iPod/i.test(navigator.userAgent || "");
+  return Boolean(coarseNarrow || uaMobile || uaRegex);
+}
+
+export function getDefaultFontScale(): number {
+  return isMobilePhoneDevice() ? 0.9 : 1;
+}
+
 export function loadSettings(): Settings {
+  const base: Settings = { ...defaultSettings, fontScale: getDefaultFontScale() };
   const raw = read(SKEY);
-  if (!raw) return defaultSettings;
+  if (!raw) return base;
   try {
-    return { ...defaultSettings, ...JSON.parse(raw) };
+    const parsed = JSON.parse(raw) as Partial<Settings>;
+    return {
+      ...base,
+      ...parsed,
+      fontScale: typeof parsed.fontScale === "number" && Number.isFinite(parsed.fontScale) ? parsed.fontScale : base.fontScale,
+    };
   } catch {
-    return defaultSettings;
+    return base;
   }
 }
 

@@ -699,13 +699,6 @@ html[data-theme="dark"],
   }
 }
 
-/* Skala otomatis 90% khusus tampilan HP pada #root (hindari transform pada body agar popup/fixed tetap akurat) */
-@media (max-width: 768px) {
-  #root {
-    zoom: 0.9;
-  }
-}
-
 /* Fallback Mode Fokus / Layar Lebar saat Fullscreen API tidak tersedia (mis. iOS WebKit) */
 html[data-wide-mode="true"] main#view {
   max-width: 100% !important;
