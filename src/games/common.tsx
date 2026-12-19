@@ -1,5 +1,8 @@
-import { useRef, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
+import { Gamepad2 } from "lucide-react";
 import { AppShell, Button, SectionCard } from "../components/ui";
+import { BriefingCard } from "../components/BriefingCard";
+import { setBgmTrack } from "../core/audio";
 import { go } from "../core/router";
 import { useApp, useUser } from "../core/store";
 import { emitPetEvent } from "../core/petBus";
@@ -77,14 +80,37 @@ export function GameFrame({
   active?: boolean;
   children: ReactNode;
 }) {
+  const [ready, setReady] = useState(false);
+
+  const points = intro.length > 0
+    ? [...intro.slice(0, 2), "Raih skor tertinggi untuk mendapatkan bonus XP & koin."]
+    : ["Ikuti instruksi permainan dengan cepat dan tepat.", "Pecahkan rekor skor untuk hadiah penuh XP & koin."];
+
   return (
     <AppShell title={title} back="/game">
-      {intro.length > 0 && active && (
-        <div className="mb-3 rounded-2xl border border-[var(--line)] bg-[var(--surface)] px-4 py-2.5 text-xs font-semibold text-[var(--text-muted)] sm:text-sm">
-          {intro[0]}
-        </div>
+      {!ready ? (
+        <BriefingCard
+          badge="Arena Game"
+          icon={<Gamepad2 className="size-8" aria-hidden />}
+          title={title}
+          points={points}
+          startLabel="Mulai"
+          onBack={() => go("/game")}
+          onStart={() => {
+            setBgmTrack("game");
+            setReady(true);
+          }}
+        />
+      ) : (
+        <>
+          {intro.length > 0 && active && (
+            <div className="mb-3 rounded-2xl border border-[var(--line)] bg-[var(--surface)] px-4 py-2.5 text-xs font-semibold text-[var(--text-muted)] sm:text-sm">
+              {intro[0]}
+            </div>
+          )}
+          {children}
+        </>
       )}
-      {children}
     </AppShell>
   );
 }

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { ArrowLeft, Check, ChevronRight, Coins, Info, Minus, Moon, Plus, Sun, Volume2, VolumeX, X } from "lucide-react";
 import { cn } from "../utils/cn";
-import { sfx, startBgm } from "../core/audio";
+import { setBgmTrack, sfx, startBgm } from "../core/audio";
 import { currentPath, go } from "../core/router";
 import { useApp, useUser } from "../core/store";
 import { levelProgress, petMood } from "../core/gamification";
@@ -234,6 +234,7 @@ export function CelebrationLayer() {
 
   useEffect(() => {
     if (!isHatch) return;
+    setBgmTrack("pet");
     setHatchPhase("shake");
     const t1 = window.setTimeout(() => setHatchPhase("crack"), 650);
     const t2 = window.setTimeout(() => setHatchPhase("pop"), 1450);

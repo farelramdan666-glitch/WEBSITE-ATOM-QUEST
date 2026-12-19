@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, Clock, Lock, X } from "lucide-react";
+import { Check, ClipboardCheck, Clock, Lock, X } from "lucide-react";
 import { AppShell, Button, SectionCard } from "../components/ui";
+import { BriefingCard } from "../components/BriefingCard";
 import { Tilt3D } from "../components/Tilt3D";
 import { QuestionView } from "../components/QuestionView";
 import { MATERI } from "../data/materi";
@@ -9,7 +10,7 @@ import { go } from "../core/router";
 import { useApp, useUser } from "../core/store";
 import { setFocusGuard } from "../core/focusGuard";
 import { emitPetEvent, setActiveQuizContext } from "../core/petBus";
-import { sfx } from "../core/audio";
+import { setBgmTrack, sfx } from "../core/audio";
 import { getQuizConceptHint } from "../data/petUcapan";
 import { fetchPercobaanSiswa } from "../firebase/firestore";
 import type { Soal } from "../core/types";
@@ -122,7 +123,7 @@ export function KuisRun({ id }: { id: string }) {
   };
 
   const [set, setSet] = useState<Soal[]>(makeSet);
-  const [phase, setPhase] = useState<"play" | "result">("play");
+  const [phase, setPhase] = useState<"briefing" | "play" | "result">("briefing");
   const [qi, setQi] = useState(0);
   const [ans, setAns] = useState<Ans[]>([]);
   const [left, setLeft] = useState(secPerQ);
@@ -240,7 +241,28 @@ export function KuisRun({ id }: { id: string }) {
 
   return (
     <AppShell title={title} back="/kuis">
-      {limitReached && phase === "play" && (
+      {!limitReached && phase === "briefing" && (
+        <BriefingCard
+          badge={isFinal ? "Evaluasi Akhir" : `Kuis Materi ${id}`}
+          icon={<ClipboardCheck className="size-8" aria-hidden />}
+          title={title}
+          points={[
+            `Terdiri dari ${set.length} soal acak dengan KKM ${kkm}.`,
+            `Batas waktu ${secPerQ} detik per soal (otomatis lanjut jika habis).`,
+            "Keluar di tengah kuis akan mereset percobaan saat ini.",
+          ]}
+          startLabel="Mulai"
+          onBack={() => go("/kuis")}
+          onStart={() => {
+            setBgmTrack("quiz");
+            deadlineRef.current = Date.now() + secPerQ * 1000;
+            setLeft(secPerQ);
+            setPhase("play");
+          }}
+        />
+      )}
+
+      {limitReached && phase !== "result" && (
         <SectionCard title="Batas Percobaan Tercapai">
           <div className="rounded-2xl bg-[var(--bg-danger-soft)] p-4 font-semibold text-[var(--text-danger-soft)]">
             Batas percobaan kuis ini ({usedAttempts}/{maxAllowed}) sudah tercapai. Minta gurumu membuka percobaan tambahan di menu Remedial jika diperlukan.

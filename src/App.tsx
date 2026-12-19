@@ -130,18 +130,26 @@ function Router() {
     replace(redirect);
   }, [redirect, redirectReason, notify]);
 
-  // Ganti tema BGM otomatis sesuai halaman aktif (lobby / lab / game / quiz)
+  // Ganti BGM hanya saat masuk/keluar sesi spesifik; klik tombol header umum tetap di Main Theme
+  // (Sesi Lab/Game/Kuis beralih saat menekan "Mulai" di BriefingCard)
   useEffect(() => {
-    setBgmTrack(bgmTrackForRoute(basePath));
+    const t = bgmTrackForRoute(basePath);
+    if (t === "main" || t === "materi" || t === "pet") {
+      setBgmTrack(t);
+    }
   }, [basePath]);
 
-  // Musik dimulai setelah interaksi pertama (kebijakan autoplay peramban)
+  // Autoplay unlock aman pada interaksi pengguna pertama (pointerdown / keydown)
   useEffect(() => {
-    const on = () => {
+    const unlock = () => {
       if (settings.music) startBgm(bgmTrackForRoute(basePath));
     };
-    window.addEventListener("pointerdown", on, { once: true });
-    return () => window.removeEventListener("pointerdown", on);
+    window.addEventListener("pointerdown", unlock, { once: true });
+    window.addEventListener("keydown", unlock, { once: true });
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+    };
   }, [settings.music, basePath]);
 
   // Tunggu status auth Firebase selesai sebelum menggambar halaman (hindari kilatan layar login)

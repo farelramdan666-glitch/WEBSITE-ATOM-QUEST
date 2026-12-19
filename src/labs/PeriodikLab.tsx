@@ -1,14 +1,41 @@
 import { useState } from "react";
-import { AppShell, SectionCard } from "../components/ui";
+import { Atom } from "lucide-react";
+import { AppShell, SectionCard, Notasi } from "../components/ui";
+import { BriefingCard } from "../components/BriefingCard";
 import { PeriodicTable } from "../components/PeriodicTable";
 import { BohrDiagram } from "../components/BohrDiagram";
+import { setBgmTrack } from "../core/audio";
+import { go } from "../core/router";
 import { configShort, configText, getUnsur, massNumberDefault, shells, valence } from "../data/unsur";
-import { Notasi } from "../components/ui";
 
 export function PeriodikLab() {
+  const [ready, setReady] = useState(false);
   const [z, setZ] = useState(6);
   const u = getUnsur(z);
   const a = massNumberDefault(z);
+
+  if (!ready) {
+    return (
+      <AppShell title="Tabel Periodik" back="/lab" wide dim>
+        <BriefingCard
+          badge="Laboratorium Virtual"
+          icon={<Atom className="size-8" aria-hidden />}
+          title="Tabel Periodik Interaktif"
+          points={[
+            "Eksplorasi 118 unsur kimia lengkap sesuai standar IUPAC.",
+            "Klik unsur mana saja untuk melihat konfigurasi elektron, notasi isotop, dan model Bohr.",
+          ]}
+          startLabel="Mulai"
+          onBack={() => go("/lab")}
+          onStart={() => {
+            setBgmTrack("lab");
+            setReady(true);
+          }}
+        />
+      </AppShell>
+    );
+  }
+
   return (
     <AppShell title="Tabel Periodik" back="/lab" wide dim>
       <div className="space-y-4">

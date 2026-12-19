@@ -1,4 +1,4 @@
-const CACHE = "atom-quest-v2-9";
+const CACHE = "atom-quest-v2-10";
 const PRECACHE = ["/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/aset-asli/atom.png", "/aset-asli/bg-lab.png"];
 
 self.addEventListener("install", (e) => {

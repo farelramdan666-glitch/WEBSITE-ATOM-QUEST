@@ -1,11 +1,13 @@
 import { useState, type ReactNode } from "react";
+import { FlaskConical } from "lucide-react";
 import { AppShell, Button, SectionCard } from "../components/ui";
+import { BriefingCard } from "../components/BriefingCard";
 import { QuestionView } from "../components/QuestionView";
 import type { Soal } from "../core/types";
 import { go } from "../core/router";
 import { useApp, useUser } from "../core/store";
 import { emitPetEvent } from "../core/petBus";
-import { sfx } from "../core/audio";
+import { setBgmTrack, sfx } from "../core/audio";
 import { REWARD } from "../core/gamification";
 import { cn } from "../utils/cn";
 
@@ -38,6 +40,7 @@ export function ExperimentShell({
 }) {
   const d = useUser();
   const { update, reward, markMission } = useApp();
+  const [ready, setReady] = useState(false);
   const [step, setStep] = useState(0);
   const [qi, setQi] = useState(0);
   const [wrong, setWrong] = useState(0);
@@ -61,6 +64,29 @@ export function ExperimentShell({
     }
     setFinished(true);
   };
+
+  if (!ready) {
+    return (
+      <AppShell title={title} back="/lab" dim wide>
+        <BriefingCard
+          badge="Laboratorium Virtual"
+          icon={<FlaskConical className="size-8" aria-hidden />}
+          title={title}
+          points={[
+            tujuan[0] ?? "Lakukan eksperimen virtual sesuai panduan langkah.",
+            `Catat minimal ${minRows} data pengamatan pada tabel hasil.`,
+            `Jawab ${pertanyaan.length} pertanyaan analisis untuk menyelesaikan eksperimen.`,
+          ]}
+          startLabel="Mulai"
+          onBack={() => go("/lab")}
+          onStart={() => {
+            setBgmTrack("lab");
+            setReady(true);
+          }}
+        />
+      </AppShell>
+    );
+  }
 
   return (
     <AppShell title={title} back="/lab" dim wide>
