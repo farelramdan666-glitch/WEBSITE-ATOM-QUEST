@@ -23,6 +23,15 @@ export function WebShell({ children }: { children: ReactNode }) {
   const [petunjukOpen, setPetunjukOpen] = useState(false);
   const [tujuanOpen, setTujuanOpen] = useState(false);
   const [exitOpen, setExitOpen] = useState(false);
+  const [busyExit, setBusyExit] = useState(false);
+  const exitLockRef = useRef(false);
+  const friendlyProfileName =
+    d.profile.name
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+      .join(" ") || "Peneliti";
 
   const menuRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<HTMLElement>(null);
@@ -202,7 +211,7 @@ export function WebShell({ children }: { children: ReactNode }) {
               >
                 <div className="border-b border-[var(--min-border)] px-3.5 py-2 text-xs font-bold text-[var(--min-muted)]">
                   <p className="truncate text-[var(--min-text)]">
-                    {d.profile.name}
+                    {friendlyProfileName}
                     {gamifikasiOn ? ` · Lv ${lp.level}` : ""}
                   </p>
                   {account?.auth.email && <p className="truncate font-semibold text-[var(--min-muted)]">{account.auth.email}</p>}
@@ -268,12 +277,12 @@ export function WebShell({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      {/* Wadah konten scroll vertikal maks 1180px */}
+      {/* Wadah konten scroll vertikal dengan ruang aman bawah untuk floating pet */}
       <main
         id="view"
         ref={viewRef}
         tabIndex={-1}
-        className="relative z-10 mx-auto w-full max-w-[1600px] px-[14px] pt-4 pb-28 focus:outline-none min-[720px]:px-6 min-[720px]:pt-6 lg:px-8 lg:pb-14 xl:px-10"
+        className="relative z-10 mx-auto w-full max-w-[1600px] px-[14px] pt-4 pb-32 focus:outline-none min-[720px]:px-6 min-[720px]:pt-6 lg:px-8 lg:pb-20 xl:px-10"
       >
         {children}
       </main>
@@ -324,14 +333,22 @@ export function WebShell({ children }: { children: ReactNode }) {
       <ConfirmModal
         open={exitOpen}
         title="Keluar dari akun ini?"
-        text="Progres belajarmu tersimpan aman untuk akun ini. Kamu akan kembali ke beranda publik."
-        yes="Ya, keluar"
+        text="Sesi aktif di perangkat ini akan ditutup tanpa menghapus progres belajarmu. Kamu akan kembali ke beranda publik."
+        yes={busyExit ? "Keluar..." : "Ya, keluar"}
         no="Batal"
-        onNo={() => setExitOpen(false)}
+        onNo={() => !busyExit && setExitOpen(false)}
         onYes={async () => {
-          setExitOpen(false);
-          await logoutStudent();
-          go("/");
+          if (busyExit || exitLockRef.current) return;
+          exitLockRef.current = true;
+          setBusyExit(true);
+          try {
+            await logoutStudent();
+            setExitOpen(false);
+            go("/");
+          } finally {
+            setBusyExit(false);
+            exitLockRef.current = false;
+          }
         }}
       />
     </div>

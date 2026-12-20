@@ -114,10 +114,14 @@ export interface PetReaction {
 
 const todayStr = () => new Date().toISOString().slice(0, 10);
 
-function loadDailyMission(): DailyMission {
+function dailyKeyForUid(uid?: string): string {
+  return uid ? `atomquest.daily.v2::${uid}` : DAILY_KEY;
+}
+
+function loadDailyMission(uid?: string): DailyMission {
   const today = todayStr();
   try {
-    const raw = localStorage.getItem(DAILY_KEY);
+    const raw = localStorage.getItem(dailyKeyForUid(uid));
     if (raw) {
       const parsed = JSON.parse(raw) as DailyMission;
       if (parsed.date === today) return parsed;
@@ -214,8 +218,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [celebrations, setCelebrations] = useState<Celebration[]>([]);
   const [petReaction, setPetReaction] = useState<PetReaction | null>(null);
-  const [dailyMission, setDailyMission] = useState<DailyMission>(() => loadDailyMission());
+  const [dailyMission, setDailyMission] = useState<DailyMission>(() => ({
+    date: todayStr(),
+    concept: false,
+    lab: false,
+    game: false,
+  }));
   const gamifikasiOn = kelasConfig.gamifikasiAktif !== false;
+
+  useEffect(() => {
+    setDailyMission(loadDailyMission(account?.auth.uid));
+  }, [account?.auth.uid]);
 
   const clearGuruRejectedMsg = useCallback(() => setGuruRejectedMsg(""), []);
 
@@ -597,7 +610,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (base[key]) return base;
       const next = { ...base, [key]: true };
       try {
-        localStorage.setItem(DAILY_KEY, JSON.stringify(next));
+        localStorage.setItem(dailyKeyForUid(accountRef.current?.auth.uid), JSON.stringify(next));
       } catch {
         // abaikan
       }

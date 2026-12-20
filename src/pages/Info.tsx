@@ -1,19 +1,49 @@
-import { useState } from "react";
-import { ArrowLeft, Check, Coins, KeyRound, Lock, Play, RotateCcw, Settings, Trash2, UserRound, Volume2, Target as TargetIcon, Circle } from "lucide-react";
+import { useRef, useState } from "react";
+import {
+  ArrowLeft,
+  Check,
+  ChevronRight,
+  Circle,
+  ClipboardCheck,
+  Coins,
+  Gamepad2,
+  KeyRound,
+  Lock,
+  LogOut,
+  PawPrint,
+  Play,
+  RotateCcw,
+  Settings,
+  ShieldAlert,
+  Target as TargetIcon,
+  Trash2,
+  UserCog,
+  UserRound,
+  Volume2,
+} from "lucide-react";
 import { AppShell, Button, Modal, ProgressBar, SectionCard } from "../components/ui";
 import { Researcher } from "../components/art/Characters";
+import { PetSprite } from "../components/PetSprite";
 import { Reveal } from "../components/Reveal";
 import { go } from "../core/router";
 import { sfx } from "../core/audio";
 import { useApp, useUser } from "../core/store";
-import { cleanName, levelProgress, materiDone, REWARD } from "../core/gamification";
-import { verifyClassCode } from "../firebase/auth";
+import { PET_LABEL, STAGE_NAME, cleanName, levelProgress, materiDone, petMood, petStage, REWARD } from "../core/gamification";
+import { OPEN_CLASS_CODE, verifyClassCode } from "../firebase/auth";
 import type { KelasDoc } from "../firebase/firestore";
 import { LENCANA } from "../data/lencana";
 import { TUJUAN } from "../data/tujuan";
 import { MATERI } from "../data/materi";
-import { PENGEMBANG_INFO } from "../data/pengembang";
 import { cn } from "../utils/cn";
+
+function toTitleCase(raw: string): string {
+  return raw
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+    .join(" ");
+}
 
 export function PetunjukContent() {
   const icons = [
@@ -178,10 +208,30 @@ export function ProfilPage() {
     notify,
     catatanGuru,
     gamifikasiOn,
+    kelasConfig,
   } = useApp();
   const lp = levelProgress(d.stats.xp);
-  const [edit, setEdit] = useState(false);
+  const displayName = toTitleCase(d.profile.name) || "Peneliti";
+  const isOpenClass = d.profile.kodeKelas === OPEN_CLASS_CODE;
+  const stage = petStage(d);
+  const mood = petMood(d);
+  const petNextHint =
+    stage === 0
+      ? "Menetas setelah Materi 1 selesai"
+      : stage === 1
+        ? "Tumbuh Remaja saat 3 materi selesai"
+        : stage === 2
+          ? "Tumbuh Dewasa saat 6 materi selesai"
+          : "Tahap maksimal · +10% bonus mini-game";
+
+  // Modal Kelola Akun (Ganti Nama + ringkasan kelas aktif + pintasan ber-guard)
+  const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [name, setName] = useState(d.profile.name);
+
+  // Modal konfirmasi Keluar Akun (anti double-submit)
+  const [logoutModalOpen, setLogoutModalOpen] = useState(false);
+  const [busyLogout, setBusyLogout] = useState(false);
+  const logoutLockRef = useRef(false);
 
   // Ajukan / Ubah Kode Kelas (dengan konfirmasi keras + anti double-submit)
   const [classModalOpen, setClassModalOpen] = useState(false);
@@ -202,8 +252,15 @@ export function ProfilPage() {
   const kuisLulus = Object.values(d.progress.kuis).filter((k) => k.lulus).length;
   const matDone = materiDone(d);
 
+  const openAccountModal = () => {
+    sfx("ui_click");
+    setName(displayName);
+    setAccountModalOpen(true);
+  };
+
   const openClassModal = () => {
     sfx("ui_click");
+    setAccountModalOpen(false);
     setNewKode("");
     setNewAbsen(d.profile.absen ? String(d.profile.absen) : "");
     setVerifiedNewKelas(null);
@@ -259,6 +316,7 @@ export function ProfilPage() {
 
   const openResetModal = (mode: "progres" | "akun") => {
     sfx("ui_click");
+    setAccountModalOpen(false);
     setResetMode(mode);
     setResetStep(1);
     setConfirmWord("");
@@ -290,192 +348,321 @@ export function ProfilPage() {
     }
   };
 
-  const save = () => {
+  const handleConfirmLogout = async () => {
+    if (busyLogout || logoutLockRef.current) return;
+    logoutLockRef.current = true;
+    setBusyLogout(true);
+    sfx("ui_click");
+    try {
+      await logoutStudent();
+      setLogoutModalOpen(false);
+      notify("info", "Sesi akun ditutup. Progres belajarmu tetap tersimpan.");
+      go("/");
+    } finally {
+      setBusyLogout(false);
+      logoutLockRef.current = false;
+    }
+  };
+
+  const saveName = () => {
     const n = cleanName(name);
     if (!n) {
       sfx("wrong");
       return notify("bad", "Nama tidak boleh kosong.");
     }
-    update((x) => ({ ...x, profile: { ...x.profile, name: n } }));
+    const formatted = toTitleCase(n);
+    update((x) => ({ ...x, profile: { ...x.profile, name: formatted } }));
+    setName(formatted);
     sfx("name_saved");
     notify("ok", "Nama berhasil diperbarui!");
-    setEdit(false);
   };
 
   return (
     <AppShell title="Profil" back="/home" wide>
-      <div className="animate-page space-y-5">
-        {/* Kartu Profil Utama (seragam glass/slate-blue dengan Beranda, Materi & Pet) */}
-        <section className="min-card overflow-hidden p-5 sm:p-7">
-          <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-end sm:gap-7">
-            <div className="relative flex h-44 w-36 shrink-0 items-end justify-center rounded-2xl border border-[var(--min-border)] bg-[var(--min-surface-alt)]/80 px-2 pt-3 pb-1">
+      {/* Ruang aman bawah lintas viewport (HP/tablet sempit & laptop) agar floating virtual pet tidak menabrak tombol Buka Ruang Pet */}
+      <div className="animate-page space-y-5 pb-32 sm:pb-36 lg:space-y-6 lg:pb-48 xl:pb-52">
+        {/* Kartu Identitas / Akun Atas (seragam glass/slate-blue dengan Beranda, Materi & Pet) */}
+        <section className="min-card overflow-hidden p-5 sm:p-7 lg:px-8 lg:py-7">
+          <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-stretch sm:gap-7 lg:gap-8">
+            {/* Bingkai Avatar Glass/Slate-Blue */}
+            <div className="relative flex h-44 w-36 shrink-0 items-end justify-center self-center rounded-2xl border border-[var(--min-border)] bg-gradient-to-b from-[var(--min-surface-alt)] via-[var(--min-surface-alt)]/75 to-[var(--min-surface)]/90 px-2 pt-3 pb-1.5 shadow-inner sm:h-48 sm:w-40">
               <Researcher
                 kind={d.profile.character}
                 mood="happy"
                 interactive
                 groundShadow
                 idleOffsetMs={450}
-                className="h-[156px] w-auto"
+                className="h-[156px] w-auto sm:h-[170px]"
               />
             </div>
 
-            <div className="w-full min-w-0 flex-1 space-y-3 text-center sm:text-left">
-              <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
-                <span className="rounded-full border border-[var(--min-border)] bg-[var(--min-surface-alt)] px-3 py-0.5 font-display text-xs font-bold text-[var(--min-link)]">
-                  Kelas {d.profile.kodeKelas || "-"}
-                </span>
-                {d.profile.absen != null && (
-                  <span className="rounded-full border border-[var(--min-border)] bg-[var(--min-surface-alt)] px-3 py-0.5 font-display text-xs font-bold text-[var(--min-muted)]">
-                    Absen {d.profile.absen}
-                  </span>
-                )}
-                {gamifikasiOn && (
-                  <span className="rounded-full bg-[var(--min-gold)]/20 px-3 py-0.5 font-display text-xs font-extrabold text-[var(--min-text)]">
-                    Level {lp.level} · 🪙 {d.stats.coins}
-                  </span>
-                )}
-              </div>
+            {/* Area Identitas, Badge, Aksi & Bar XP */}
+            <div className="flex w-full min-w-0 flex-1 flex-col justify-between gap-4 text-center sm:text-left">
+              <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between md:gap-6">
+                <div className="min-w-0 flex-1 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
+                    <span className="inline-flex items-center rounded-full border border-[var(--min-border)] bg-[var(--min-surface-alt)] px-3 py-0.5 font-display text-xs font-bold text-[var(--min-link)]">
+                      Kelas {d.profile.kodeKelas || "-"}
+                    </span>
+                    {d.profile.absen != null && (
+                      <span className="inline-flex items-center rounded-full border border-[var(--min-border)] bg-[var(--min-surface-alt)] px-3 py-0.5 font-display text-xs font-bold text-[var(--min-muted)]">
+                        Absen {d.profile.absen}
+                      </span>
+                    )}
+                    {gamifikasiOn && (
+                      <span className="inline-flex items-center rounded-full border border-amber-300/45 bg-[var(--min-gold)]/20 px-3 py-0.5 font-display text-xs font-extrabold text-[var(--min-text)]">
+                        Level {lp.level} · 🪙 {d.stats.coins}
+                      </span>
+                    )}
+                  </div>
 
-              <div>
-                <h2 className="truncate font-display text-2xl font-bold text-[var(--min-text)] sm:text-3xl">
-                  {d.profile.name}
-                </h2>
-                {account?.auth.email && (
-                  <p className="mt-0.5 truncate text-xs font-semibold text-[var(--min-muted)] sm:text-sm">
-                    {account.auth.email}
-                  </p>
-                )}
+                  <div>
+                    <h2 className="truncate font-display text-2xl font-bold tracking-tight text-[var(--min-text)] sm:text-3xl">
+                      {displayName}
+                    </h2>
+                    {account?.auth.email && (
+                      <p className="mt-1 truncate text-xs font-semibold text-[var(--min-muted)] sm:text-sm">
+                        {account.auth.email}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Tombol Aksi Utama Identitas */}
+                <div className="flex shrink-0 flex-wrap items-center justify-center gap-2.5 sm:justify-start md:justify-end">
+                  <button
+                    type="button"
+                    onClick={openAccountModal}
+                    className="min-btn min-btn-primary !min-h-[42px] !px-4 !text-sm"
+                  >
+                    <UserCog className="size-4 shrink-0" aria-hidden />
+                    <span>Kelola Akun</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sfx("ui_click");
+                      setLogoutModalOpen(true);
+                    }}
+                    className="min-btn min-btn-secondary !min-h-[42px] !px-4 !text-sm"
+                  >
+                    <LogOut className="size-4 shrink-0" aria-hidden />
+                    <span>Keluar Akun</span>
+                  </button>
+                </div>
               </div>
 
               {catatanGuru && (
-                <p className="rounded-2xl border border-amber-300/60 bg-[var(--bg-warn-soft)] px-3.5 py-2 text-sm font-semibold text-[var(--text-warn-soft)]">
+                <p className="rounded-2xl border border-amber-300/60 bg-[var(--bg-warn-soft)] px-3.5 py-2.5 text-left text-sm font-semibold text-[var(--text-warn-soft)]">
                   <strong>Catatan Guru:</strong> {catatanGuru}
                 </p>
               )}
 
               {gamifikasiOn && (
-                <div className="space-y-1.5 pt-0.5">
-                  <div className="flex items-center justify-between text-xs font-bold text-[var(--min-muted)]">
+                <div className="space-y-1.5 border-t border-[var(--min-border)]/75 pt-3.5">
+                  <div className="flex items-center justify-between gap-2 text-xs font-bold text-[var(--min-muted)]">
                     <span>{d.stats.xp} XP total</span>
                     <span>{lp.need - lp.cur} XP menuju Lv {lp.level + 1}</span>
                   </div>
                   <ProgressBar pct={lp.pct} label="Progres level" className="!h-2.5" />
                 </div>
               )}
-
-              <div className="flex flex-wrap justify-center gap-2.5 pt-1 sm:justify-start">
-                <button
-                  type="button"
-                  onClick={() => {
-                    sfx("ui_click");
-                    setName(d.profile.name);
-                    setEdit(true);
-                  }}
-                  className="min-btn min-btn-primary !min-h-[42px] !px-4 !text-sm"
-                >
-                  Ganti Nama
-                </button>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    sfx("ui_click");
-                    await logoutStudent();
-                    go("/");
-                  }}
-                  className="min-btn min-btn-secondary !min-h-[42px] !px-4 !text-sm"
-                >
-                  Keluar Akun
-                </button>
-              </div>
             </div>
           </div>
         </section>
 
-        {/* Grid 2 kolom seimbang di desktop, stack lega di HP */}
-        <div className="grid gap-5 lg:grid-cols-[1.15fr_0.85fr] lg:items-start">
-          {/* KIRI: Ringkasan Progres + Tabel Nilai */}
-          <Reveal>
-          <section className="min-card space-y-4 p-5 sm:p-6">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="font-display text-lg font-bold text-[var(--min-text)] sm:text-xl">Ringkasan Progres</h3>
-              <span className="text-xs font-bold text-[var(--min-muted)]">Kimia Kelas X</span>
-            </div>
+        {/* Grid 2 kolom seimbang di laptop/desktop (md/lg/xl): Kiri (Ringkasan Progres + Rekap Nilai Kuis) | Kanan (Lencana + Virtual Pet Aktif) */}
+        <div
+          className={cn(
+            "grid gap-5 lg:items-start lg:gap-6",
+            gamifikasiOn && "lg:grid-cols-[1.22fr_0.78fr] xl:grid-cols-[1.25fr_0.75fr]"
+          )}
+        >
+          {/* KIRI: Ringkasan Progres & Capaian Game + Rekap Nilai Kuis */}
+          <Reveal className="space-y-5 lg:space-y-6">
+            <section className="min-card space-y-4 p-5 sm:p-6">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="font-display text-lg font-bold text-[var(--min-text)] sm:text-xl">Ringkasan Progres</h3>
+                <span className="rounded-full border border-[var(--min-border)] bg-[var(--min-surface-alt)] px-3 py-0.5 font-display text-xs font-bold text-[var(--min-muted)]">
+                  Kimia Kelas X
+                </span>
+              </div>
 
-            <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
-              <div className="rounded-2xl border border-[var(--min-border)] bg-[var(--min-surface-alt)] p-3 text-center">
-                <p className="font-display text-2xl font-bold text-[var(--min-text)] sm:text-3xl">{matDone}/6</p>
-                <p className="mt-0.5 text-[11px] font-bold text-[var(--min-muted)] sm:text-xs">Materi selesai</p>
+              <div className="grid grid-cols-3 gap-2.5 sm:gap-3.5">
+                <div className="rounded-2xl border border-[var(--min-border)] bg-[var(--min-surface-alt)] p-3 text-center sm:p-3.5">
+                  <p className="font-display text-2xl font-bold text-[var(--min-text)] sm:text-3xl">{matDone}/6</p>
+                  <p className="mt-0.5 text-[11px] font-bold text-[var(--min-muted)] sm:text-xs">Materi selesai</p>
+                </div>
+                <div className="rounded-2xl border border-[var(--min-border)] bg-[var(--min-surface-alt)] p-3 text-center sm:p-3.5">
+                  <p className="font-display text-2xl font-bold text-[var(--min-text)] sm:text-3xl">{labDone}/3</p>
+                  <p className="mt-0.5 text-[11px] font-bold text-[var(--min-muted)] sm:text-xs">Eksperimen</p>
+                </div>
+                <div className="rounded-2xl border border-[var(--min-border)] bg-[var(--min-surface-alt)] p-3 text-center sm:p-3.5">
+                  <p className="font-display text-2xl font-bold text-[var(--min-text)] sm:text-3xl">{kuisLulus}/7</p>
+                  <p className="mt-0.5 text-[11px] font-bold text-[var(--min-muted)] sm:text-xs">Kuis lulus</p>
+                </div>
               </div>
-              <div className="rounded-2xl border border-[var(--min-border)] bg-[var(--min-surface-alt)] p-3 text-center">
-                <p className="font-display text-2xl font-bold text-[var(--min-text)] sm:text-3xl">{labDone}/3</p>
-                <p className="mt-0.5 text-[11px] font-bold text-[var(--min-muted)] sm:text-xs">Eksperimen</p>
-              </div>
-              <div className="rounded-2xl border border-[var(--min-border)] bg-[var(--min-surface-alt)] p-3 text-center">
-                <p className="font-display text-2xl font-bold text-[var(--min-text)] sm:text-3xl">{kuisLulus}/7</p>
-                <p className="mt-0.5 text-[11px] font-bold text-[var(--min-muted)] sm:text-xs">Kuis lulus</p>
-              </div>
-            </div>
 
-            <div className="scroll-thin overflow-x-auto rounded-2xl border border-[var(--min-border)]">
-              <table className="table-atom">
-                <thead>
-                  <tr>
-                    <th>Aktivitas</th>
-                    <th>Skor</th>
-                    <th>Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {[...MATERI.map((m) => String(m.id)), "akhir"].map((k) => {
-                    const rec = d.progress.kuis[k];
-                    return (
-                      <tr key={k}>
-                        <td className="font-semibold">{k === "akhir" ? "Evaluasi Akhir" : `Kuis Materi ${k}`}</td>
-                        <td className="font-display font-bold">{rec?.best ?? "-"}</td>
-                        <td>
-                          {rec?.lulus ? (
-                            <span className="inline-flex rounded-full bg-[var(--bg-success-soft)] px-2.5 py-0.5 text-xs font-bold text-[var(--text-success-soft)]">
-                              ✓ Lulus
-                            </span>
-                          ) : rec?.best != null ? (
-                            <span className="inline-flex rounded-full bg-[var(--bg-danger-soft)] px-2.5 py-0.5 text-xs font-bold text-[var(--text-danger-soft)]">
-                              Belum lulus
-                            </span>
-                          ) : (
-                            <span className="text-xs font-semibold text-[var(--min-muted)]">Belum dikerjakan</span>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                  <tr>
-                    <td className="font-semibold">Game 1: Tebak Model Atom</td>
-                    <td className="font-display font-bold">{d.progress.game.g1 || "-"}</td>
-                    <td className="text-xs font-semibold text-[var(--min-muted)]">Arena Game</td>
-                  </tr>
-                  <tr>
-                    <td className="font-semibold">Game 2: Susun Atom</td>
-                    <td className="font-display font-bold">{d.progress.game.g2 || "-"}</td>
-                    <td className="text-xs font-semibold text-[var(--min-muted)]">Arena Game</td>
-                  </tr>
-                  <tr>
-                    <td className="font-semibold">Game 3: Isi Kulit</td>
-                    <td className="font-display font-bold">{d.progress.game.g3 || "-"}</td>
-                    <td className="text-xs font-semibold text-[var(--min-muted)]">Level {d.progress.g3Level}/6</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </section>
+              {/* Rincian Capaian Arena Game */}
+              <div className="space-y-2.5 border-t border-[var(--min-border)]/75 pt-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 font-display text-sm font-bold text-[var(--min-text)]">
+                    <Gamepad2 className="size-4 text-[var(--min-link)]" aria-hidden />
+                    <span>Capaian Arena Game</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sfx("nav_switch");
+                      go("/game");
+                    }}
+                    className="inline-flex cursor-pointer items-center gap-1 font-display text-xs font-bold text-[var(--min-link)] hover:underline"
+                  >
+                    <span>Buka Game</span>
+                    <ChevronRight className="size-3.5" aria-hidden />
+                  </button>
+                </div>
+                <div className="grid gap-2.5 sm:grid-cols-3">
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--min-border)] bg-[var(--min-surface-alt)]/75 px-3 py-2 sm:flex-col sm:items-start sm:gap-0.5">
+                    <span className="text-xs font-semibold text-[var(--min-muted)]">Tebak Model Atom</span>
+                    <span className="font-display text-base font-bold text-[var(--min-text)]">
+                      {d.progress.game.g1 > 0 ? d.progress.game.g1 : "-"}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--min-border)] bg-[var(--min-surface-alt)]/75 px-3 py-2 sm:flex-col sm:items-start sm:gap-0.5">
+                    <span className="text-xs font-semibold text-[var(--min-muted)]">Susun Atom</span>
+                    <span className="font-display text-base font-bold text-[var(--min-text)]">
+                      {d.progress.game.g2 > 0 ? d.progress.game.g2 : "-"}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--min-border)] bg-[var(--min-surface-alt)]/75 px-3 py-2 sm:flex-col sm:items-start sm:gap-0.5">
+                    <span className="text-xs font-semibold text-[var(--min-muted)]">
+                      Isi Kulit · Lv {d.progress.g3Level}/6
+                    </span>
+                    <span className="font-display text-base font-bold text-[var(--min-text)]">
+                      {d.progress.game.g3 > 0 ? d.progress.game.g3 : "-"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* Modul Rekap Nilai Kuis (skor terbaik, status lulus/belum, dan aksi cepat ke Kuis) */}
+            <section className="min-card space-y-4 p-5 sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2.5">
+                  <span className="min-icon-box size-9 shrink-0">
+                    <ClipboardCheck className="size-4.5" aria-hidden />
+                  </span>
+                  <div>
+                    <h3 className="font-display text-lg font-bold text-[var(--min-text)] sm:text-xl">Rekap Nilai Kuis</h3>
+                    <p className="text-xs font-semibold text-[var(--min-muted)]">
+                      {kuisLulus}/7 lulus · KKM {kelasConfig.kkm}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    sfx("nav_switch");
+                    go("/kuis");
+                  }}
+                  className="min-btn min-btn-secondary !min-h-[38px] !px-3.5 !text-xs sm:!text-sm"
+                >
+                  <span>Menu Kuis</span>
+                  <ChevronRight className="size-4 shrink-0" aria-hidden />
+                </button>
+              </div>
+
+              <div className="scroll-thin overflow-x-auto rounded-2xl border border-[var(--min-border)]">
+                <table className="table-atom">
+                  <thead>
+                    <tr>
+                      <th>Kuis</th>
+                      <th className="text-center">Skor Terbaik</th>
+                      <th>Status</th>
+                      <th className="text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[...MATERI.map((m) => String(m.id)), "akhir"].map((k) => {
+                      const rec = d.progress.kuis[k];
+                      const closedByTeacher = Boolean(kelasConfig.kuisTerbuka && !kelasConfig.kuisTerbuka.includes(k));
+                      const prereqMet = k === "akhir" ? matDone >= 6 : d.progress.materi[k] === "selesai";
+                      const canOpen = !closedByTeacher && prereqMet;
+                      const lockReason = closedByTeacher
+                        ? "Dikunci oleh guru"
+                        : k === "akhir"
+                          ? "Selesaikan semua 6 materi dulu"
+                          : `Selesaikan Materi ${k} dulu`;
+
+                      return (
+                        <tr key={k}>
+                          <td className="font-semibold">
+                            {k === "akhir" ? "Evaluasi Akhir" : `Kuis Materi ${k}`}
+                          </td>
+                          <td className="text-center font-display font-bold">
+                            {rec?.best != null ? rec.best : "-"}
+                          </td>
+                          <td>
+                            {rec?.lulus ? (
+                              <span className="inline-flex rounded-full bg-[var(--bg-success-soft)] px-2.5 py-0.5 text-xs font-bold text-[var(--text-success-soft)]">
+                                ✓ Lulus
+                              </span>
+                            ) : rec?.best != null ? (
+                              <span className="inline-flex rounded-full bg-[var(--bg-danger-soft)] px-2.5 py-0.5 text-xs font-bold text-[var(--text-danger-soft)]">
+                                Belum lulus
+                              </span>
+                            ) : !canOpen ? (
+                              <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--min-muted)]">
+                                <Lock className="size-3.5 shrink-0" aria-hidden />
+                                <span>Terkunci</span>
+                              </span>
+                            ) : (
+                              <span className="text-xs font-semibold text-[var(--min-muted)]">Belum dikerjakan</span>
+                            )}
+                          </td>
+                          <td className="text-right">
+                            {canOpen ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  sfx("nav_switch");
+                                  go(`/kuis/${k}`);
+                                }}
+                                className="min-btn min-btn-secondary !min-h-[34px] !rounded-xl !px-3 !py-1 !text-xs"
+                              >
+                                <span>{rec?.best != null ? "Ulangi" : "Kerjakan"}</span>
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled
+                                title={lockReason}
+                                aria-label={`${k === "akhir" ? "Evaluasi Akhir" : `Kuis Materi ${k}`} terkunci: ${lockReason}`}
+                                className="inline-flex min-h-[34px] cursor-not-allowed items-center gap-1 rounded-xl border border-[var(--min-border)] bg-[var(--min-surface-alt)]/60 px-2.5 py-1 font-display text-xs font-bold text-[var(--min-muted)] opacity-65"
+                              >
+                                <Lock className="size-3 shrink-0" aria-hidden />
+                                <span>Terkunci</span>
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </section>
           </Reveal>
 
-          {/* KANAN: Lencana + Info Aplikasi */}
-          <Reveal delay={80} className="space-y-5">
-            {gamifikasiOn && (
+          {/* KANAN: Lencana + Virtual Pet Aktif (kartu Kelola Kelas & Akun dipindah ke popup Kelola Akun di atas) */}
+          {gamifikasiOn && (
+            <Reveal delay={80} className="space-y-5 lg:space-y-6">
               <section className="min-card space-y-3.5 p-5 sm:p-6">
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="font-display text-lg font-bold text-[var(--min-text)] sm:text-xl">Lencana</h3>
-                  <span className="rounded-full bg-[var(--min-surface-alt)] px-2.5 py-0.5 font-display text-xs font-bold text-[var(--min-muted)]">
+                  <span className="rounded-full border border-[var(--min-border)] bg-[var(--min-surface-alt)] px-2.5 py-0.5 font-display text-xs font-bold text-[var(--min-muted)]">
                     {d.badges.length}/{LENCANA.length}
                   </span>
                 </div>
@@ -486,15 +673,15 @@ export function ProfilPage() {
                       <div
                         key={l.id}
                         className={cn(
-                          "flex items-center gap-3 rounded-2xl border p-3 transition-opacity",
+                          "flex items-center gap-3 rounded-2xl border px-3 py-2.5 transition-opacity",
                           got
                             ? "border-[var(--min-border)] bg-[var(--min-surface-alt)]"
-                            : "border-dashed border-[var(--min-border)] bg-[var(--min-surface-alt)]/55 opacity-60"
+                            : "border-dashed border-[var(--min-border)] bg-[var(--min-surface-alt)]/55 opacity-65"
                         )}
                       >
                         <span
                           className={cn(
-                            "flex size-11 shrink-0 items-center justify-center rounded-xl text-2xl",
+                            "flex size-10 shrink-0 items-center justify-center rounded-xl text-xl",
                             got ? "bg-[var(--min-gold)]/25" : "bg-[var(--min-surface)] grayscale"
                           )}
                           aria-hidden
@@ -512,65 +699,210 @@ export function ProfilPage() {
                   })}
                 </div>
               </section>
-            )}
 
-            <section className="min-card space-y-3 p-5 sm:p-6">
-              <h3 className="font-display text-lg font-bold text-[var(--min-text)]">Kelola Kelas &amp; Akun</h3>
-              <p className="text-xs font-semibold leading-relaxed text-[var(--min-muted)] sm:text-sm">
-                Pindah ke kode kelas guru baru atau kelola reset data belajar dengan konfirmasi keamanan bertingkat.
-              </p>
-              <div className="flex flex-col gap-2.5 pt-1">
-                <button
-                  type="button"
-                  onClick={openClassModal}
-                  className="min-btn min-btn-secondary !min-h-[42px] w-full !justify-start !px-4 !text-sm"
-                >
-                  <KeyRound className="size-4 shrink-0 text-[var(--min-link)]" aria-hidden />
-                  <span>Ajukan / Ubah Kode Kelas</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openResetModal("progres")}
-                  className="min-btn min-btn-secondary !min-h-[42px] w-full !justify-start !px-4 !text-sm"
-                >
-                  <RotateCcw className="size-4 shrink-0 text-[var(--accent-gold)]" aria-hidden />
-                  <span>Reset Progres Aktif</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openResetModal("akun")}
-                  className="min-btn min-btn-secondary !min-h-[42px] w-full !justify-start !px-4 !text-sm !text-[var(--danger)]"
-                >
-                  <Trash2 className="size-4 shrink-0" aria-hidden />
-                  <span>Reset Total / Hapus Akun</span>
-                </button>
-              </div>
-            </section>
+              {/* Virtual Pet Aktif */}
+              <section className="min-card space-y-4 p-5 sm:p-6">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <PawPrint className="size-4.5 text-[var(--min-link)]" aria-hidden />
+                    <h3 className="font-display text-lg font-bold text-[var(--min-text)] sm:text-xl">Virtual Pet Aktif</h3>
+                  </div>
+                  <span className="rounded-full border border-[var(--min-border)] bg-[var(--min-surface-alt)] px-2.5 py-0.5 font-display text-[11px] font-bold text-[var(--min-link)]">
+                    {STAGE_NAME[stage]}
+                  </span>
+                </div>
 
-            <section className="min-card space-y-3 p-5 sm:p-6">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="font-display text-lg font-bold text-[var(--min-text)]">Tentang Aplikasi</h3>
-                <span className="rounded-full border border-[var(--min-border)] bg-[var(--min-surface-alt)] px-2.5 py-0.5 font-display text-xs font-bold text-[var(--min-link)]">
-                  {PENGEMBANG_INFO.versi} · {PENGEMBANG_INFO.tanggalPembaruan}
-                </span>
-              </div>
-              <p className="text-sm font-semibold leading-relaxed text-[var(--min-muted)]">
-                <strong className="text-[var(--min-text)]">ATOM QUEST: Petualangan Struktur Atom</strong> ({PENGEMBANG_INFO.versi}, pembaruan {PENGEMBANG_INFO.tanggalPembaruan}) adalah media pembelajaran interaktif Kimia Kelas X (Fase E) untuk SMA / MA, dikembangkan oleh mahasiswa S1 Teknologi Pendidikan, Universitas Negeri Surabaya — PSDKU Kampus 5 Magetan.
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  sfx("nav_switch");
-                  go("/pengembang");
-                }}
-                className="min-btn min-btn-secondary !min-h-[42px] !px-4 !text-sm"
-              >
-                Buka Halaman Tentang
-              </button>
-            </section>
-          </Reveal>
+                <div className="flex items-center gap-4 rounded-2xl border border-[var(--min-border)] bg-gradient-to-b from-[var(--min-surface-alt)] via-[var(--min-surface-alt)]/70 to-[var(--min-surface)]/85 p-3.5">
+                  <div className="relative flex size-24 shrink-0 items-end justify-center sm:size-28">
+                    <span
+                      aria-hidden
+                      className="pointer-events-none absolute inset-x-3 bottom-1 h-2.5 rounded-full bg-navy/20 blur-[3px]"
+                    />
+                    <PetSprite
+                      type={d.pet.type}
+                      stage={stage}
+                      pose={mood === "sad" ? "sad" : "cheer"}
+                      tired={mood === "sad"}
+                      equipped={d.pet.equipped}
+                      className="relative z-10 size-22 sm:size-26"
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <p className="truncate font-display text-lg font-bold text-[var(--min-text)]">
+                      {toTitleCase(d.pet.name) || d.pet.name}
+                    </p>
+                    <p className="text-xs font-bold text-[var(--min-muted)]">
+                      Pendamping {PET_LABEL[d.pet.type]}
+                    </p>
+                    <p className="text-xs font-semibold leading-snug text-[var(--min-muted)]">
+                      {petNextHint}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-2.5">
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-xs font-bold text-[var(--min-muted)]">
+                      <span>Kenyang</span>
+                      <span>{Math.round(d.pet.hunger)}%</span>
+                    </div>
+                    <ProgressBar pct={d.pet.hunger} label="Kenyang pet" className="!h-2" />
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-xs font-bold text-[var(--min-muted)]">
+                      <span>Senang</span>
+                      <span>{Math.round(d.pet.happy)}%</span>
+                    </div>
+                    <ProgressBar pct={d.pet.happy} label="Senang pet" className="!h-2" />
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    sfx("nav_switch");
+                    go("/pet");
+                  }}
+                  className="min-btn min-btn-secondary !min-h-[42px] w-full !justify-between !px-4 !text-sm"
+                >
+                  <span>Buka Ruang Pet</span>
+                  <ChevronRight className="size-4 shrink-0 text-[var(--min-muted)]" aria-hidden />
+                </button>
+              </section>
+            </Reveal>
+          )}
         </div>
       </div>
+
+      {/* Modal Kelola Akun: Ringkasan kelas aktif, Ganti Nama (caret stabil), dan pintasan ber-guard */}
+      <Modal
+        open={accountModalOpen}
+        onClose={() => setAccountModalOpen(false)}
+        title="Kelola Akun"
+        actions={
+          <Button variant="secondary" onClick={() => setAccountModalOpen(false)}>
+            Tutup
+          </Button>
+        }
+      >
+        <div className="space-y-5">
+          {/* Ringkasan Akun & Kelas Aktif */}
+          <div className="rounded-2xl border border-[var(--min-border)] bg-[var(--min-surface-alt)]/80 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="truncate font-display text-base font-bold text-[var(--min-text)]">{displayName}</p>
+                {account?.auth.email && (
+                  <p className="truncate text-xs font-semibold text-[var(--min-muted)]">{account.auth.email}</p>
+                )}
+              </div>
+              <span className="rounded-full border border-[var(--min-border)] bg-[var(--min-surface)] px-3 py-0.5 font-display text-xs font-bold text-[var(--min-link)]">
+                {isOpenClass ? `Kelas Terbuka · ${OPEN_CLASS_CODE}` : `Kelas ${d.profile.kodeKelas || "-"}`}
+              </span>
+            </div>
+            <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs font-semibold text-[var(--min-muted)]">
+              <span>Nomor Absen: <strong className="text-[var(--min-text)]">{d.profile.absen ?? "-"}</strong></span>
+              <span>·</span>
+              <span>Progres: <strong className="text-[var(--min-text)]">{matDone}/6 materi · {d.stats.xp} XP</strong></span>
+            </div>
+          </div>
+
+          {/* Ganti Nama (onChange bebas trim/replace agar kursor/caret tetap stabil saat menghapus huruf) */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              saveName();
+            }}
+            className="space-y-2.5"
+          >
+            <label htmlFor="profile-rename-input" className="block font-display text-sm font-bold text-[var(--min-text)]">
+              Ganti Nama Tampilan (maks. 20 karakter)
+            </label>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <input
+                id="profile-rename-input"
+                className="min-input flex-1"
+                value={name}
+                maxLength={20}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Nama tampilanmu"
+              />
+              <Button
+                type="submit"
+                variant="gold"
+                silent
+                disabled={!cleanName(name) || toTitleCase(cleanName(name)) === displayName}
+                className="shrink-0"
+              >
+                Simpan Nama
+              </Button>
+            </div>
+          </form>
+
+          {/* Pintasan Kelola Kelas & Reset dengan Guard */}
+          <div className="space-y-2 border-t border-[var(--min-border)] pt-4">
+            <p className="font-display text-xs font-bold uppercase tracking-wider text-[var(--min-muted)]">
+              Pintasan Kelas &amp; Keamanan
+            </p>
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={openClassModal}
+                className="min-btn min-btn-secondary !min-h-[42px] w-full !justify-between !px-3.5 !text-sm"
+              >
+                <span className="flex items-center gap-2">
+                  <KeyRound className="size-4 shrink-0 text-[var(--min-link)]" aria-hidden />
+                  <span>Ajukan / Ubah Kode Kelas</span>
+                </span>
+                <ChevronRight className="size-4 shrink-0 text-[var(--min-muted)]" aria-hidden />
+              </button>
+              <button
+                type="button"
+                onClick={() => openResetModal("progres")}
+                className="min-btn min-btn-secondary !min-h-[42px] w-full !justify-between !px-3.5 !text-sm"
+              >
+                <span className="flex items-center gap-2">
+                  <RotateCcw className="size-4 shrink-0 text-[var(--accent-gold)]" aria-hidden />
+                  <span>Reset Progres Aktif</span>
+                </span>
+                <ChevronRight className="size-4 shrink-0 text-[var(--min-muted)]" aria-hidden />
+              </button>
+              <button
+                type="button"
+                onClick={() => openResetModal("akun")}
+                className="flex min-h-[42px] w-full cursor-pointer items-center justify-between gap-2 rounded-2xl border border-red-400/40 bg-[var(--bg-danger-soft)]/50 px-3.5 py-2 font-display text-sm font-bold text-[var(--text-danger-soft)] transition-all hover:border-red-400/70 hover:bg-[var(--bg-danger-soft)]"
+              >
+                <span className="flex items-center gap-2">
+                  <Trash2 className="size-4 shrink-0" aria-hidden />
+                  <span>Reset Total / Hapus Akun</span>
+                </span>
+                <ShieldAlert className="size-4 shrink-0 opacity-80" aria-hidden />
+              </button>
+            </div>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Modal Konfirmasi Keluar Akun (anti double-submit + penjelasan progres aman) */}
+      <Modal
+        open={logoutModalOpen}
+        onClose={() => !busyLogout && setLogoutModalOpen(false)}
+        title="Keluar dari Akun?"
+        actions={
+          <>
+            <Button variant="secondary" disabled={busyLogout} onClick={() => setLogoutModalOpen(false)}>
+              Batal
+            </Button>
+            <Button variant="primary" silent disabled={busyLogout} onClick={() => void handleConfirmLogout()}>
+              {busyLogout ? "Keluar..." : "Ya, Keluar"}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-center text-sm font-semibold leading-relaxed text-[var(--min-muted)] sm:text-base">
+          Sesi aktif di memori perangkat ini akan ditutup dan kamu akan kembali ke halaman pembuka.{" "}
+          <strong className="text-[var(--min-text)]">Progres belajarmu tetap tersimpan aman</strong> dan tidak dihapus.
+        </p>
+      </Modal>
 
       {/* Modal Ajukan / Ubah Kode Kelas (konfirmasi keras + anti double-submit) */}
       <Modal
@@ -768,41 +1100,6 @@ export function ProfilPage() {
             )}
           </div>
         )}
-      </Modal>
-
-      <Modal
-        open={edit}
-        onClose={() => setEdit(false)}
-        title="Ganti Nama"
-        actions={
-          <>
-            <Button variant="secondary" onClick={() => setEdit(false)}>
-              Batal
-            </Button>
-            <Button variant="gold" silent onClick={save}>
-              Simpan
-            </Button>
-          </>
-        }
-      >
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            save();
-          }}
-        >
-          <label htmlFor="profile-rename-input" className="block font-display text-sm font-bold text-[var(--min-text)]">
-            Nama (maks. 20 karakter)
-          </label>
-          <input
-            id="profile-rename-input"
-            className="min-input mt-1.5"
-            value={name}
-            maxLength={20}
-            autoFocus
-            onChange={(e) => setName(e.target.value)}
-          />
-        </form>
       </Modal>
     </AppShell>
   );

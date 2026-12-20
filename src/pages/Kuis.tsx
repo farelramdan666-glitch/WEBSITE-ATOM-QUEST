@@ -32,7 +32,15 @@ export function KuisMenu() {
       <Tilt3D key={id} maxDeg={5} scale={1.01}>
         <button
           type="button"
-          onClick={() => (locked ? notify("info", lockMsg) : go(`/kuis/${id}`))}
+          onClick={() => {
+            if (locked) {
+              sfx("wrong");
+              notify("info", lockMsg);
+            } else {
+              sfx("nav_switch");
+              go(`/kuis/${id}`);
+            }
+          }}
           className={cn("min-card min-card-interactive flex min-h-[100px] w-full items-center gap-3.5 p-4 text-left", locked && "opacity-65")}
           aria-label={`${title}${locked ? ", terkunci" : ""}`}
         >
@@ -134,6 +142,7 @@ export function KuisRun({ id }: { id: string }) {
   const ansRef = useRef<Ans[]>([]);
   const autoNextTimerRef = useRef<number | null>(null);
   const advancingRef = useRef(false);
+  const finishedRef = useRef(false);
 
   const clearAutoNext = () => {
     if (autoNextTimerRef.current !== null) {
@@ -193,6 +202,8 @@ export function KuisRun({ id }: { id: string }) {
   const wrongMateri = useMemo(() => [...new Set(ans.filter((a) => !a.ok).map((a) => a.materi))].sort(), [ans]);
 
   const finishQuiz = (all: Ans[]) => {
+    if (finishedRef.current) return;
+    finishedRef.current = true;
     setFocusGuard(false);
     const correct = all.filter((a) => a.ok).length;
     const score = all.length > 0 ? Math.round((correct / all.length) * 100) : 0;
@@ -223,6 +234,7 @@ export function KuisRun({ id }: { id: string }) {
   const restart = () => {
     clearAutoNext();
     advancingRef.current = false;
+    finishedRef.current = false;
     streakRef.current = 0;
     quizSessionRef.current = `${id}-${Date.now()}`;
     const nextSet = makeSet();
@@ -333,6 +345,8 @@ export function KuisRun({ id }: { id: string }) {
               if (expiredNow) {
                 clearAutoNext();
                 autoNextTimerRef.current = window.setTimeout(() => {
+                  if (advancingRef.current) return;
+                  advancingRef.current = true;
                   if (qi >= set.length - 1) finishQuiz(nextAns);
                   else {
                     advancingRef.current = false;

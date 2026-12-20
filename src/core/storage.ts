@@ -143,9 +143,10 @@ export function removeAccountByUid(uid: string) {
   s.legacyHandledUids = s.legacyHandledUids.filter((id) => id !== uid);
   saveAccountsStore(s);
   clearScopedProgressForUid(uid);
-  // Hapus juga snapshot legacy lokal & misi harian agar tidak membangkitkan sisa state lama
+  // Hapus juga snapshot legacy lokal & misi harian scoped userId agar tidak membangkitkan sisa state lama
   clearUser();
   remove("atomquest.daily.v1");
+  remove(`atomquest.daily.v2::${uid}`);
 }
 
 /* ---------- Penyimpanan Progres Scoped (userId + kodeKelas, termasuk KMA-E5UV) ---------- */

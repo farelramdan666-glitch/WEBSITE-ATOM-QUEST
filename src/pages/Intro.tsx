@@ -1035,7 +1035,7 @@ export function KelasCodePage() {
 export function KarakterPage() {
   const { account, selectCharacterStep, goBackOnboardingStep } = useApp();
   const [selected, setSelected] = useState<Character | null>(null);
-  const [charName, setCharName] = useState(() => cleanName(account?.auth.displayName || "", 20));
+  const [charName, setCharName] = useState(() => toTitleCase(cleanName(account?.auth.displayName || "", 20)));
   const [nameErr, setNameErr] = useState("");
 
   if (!account) return null;

@@ -272,7 +272,7 @@ export function HomePage() {
         </div>
 
         {/* Karakter & Pet / Telur di posisi tengah-kanan (~65–72% dari kiri banner) + SATU bubble dialog sejajar */}
-        <div className="relative z-10 flex min-h-[260px] items-end justify-center px-4 pb-4 pt-16 sm:min-h-[285px] sm:pb-5 lg:min-h-[320px] lg:justify-start lg:pl-8 lg:pr-6 lg:pb-5 xl:pl-14">
+        <div className="relative z-10 flex min-h-[268px] items-end justify-center px-4 pb-4 pt-20 sm:min-h-[296px] sm:pb-5 sm:pt-18 lg:min-h-[328px] lg:justify-start lg:pl-8 lg:pr-6 lg:pb-5 xl:pl-14">
           <div className="relative z-10 flex items-end justify-center pb-1">
             {/* Satu bubble dialog karakter menempel proporsional tepat di atas kelompok karakter */}
             <button
@@ -413,7 +413,11 @@ export function HomePage() {
             onMouseEnter={() => setFactPaused(true)}
             onMouseLeave={() => setFactPaused(false)}
             onFocus={() => setFactPaused(true)}
-            onBlur={() => setFactPaused(false)}
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                setFactPaused(false);
+              }
+            }}
             className="min-card flex h-full min-w-0 items-center justify-between gap-3.5 p-4 sm:p-5"
           >
             <div className="flex min-w-0 items-center gap-3.5">

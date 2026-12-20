@@ -29,24 +29,39 @@ export function Reveal({
       return;
     }
 
-    // Jika elemen sudah terlihat di dalam viewport saat mount (above-the-fold), tampilkan halus langsung
-    const rect = el.getBoundingClientRect();
-    if (rect.top < window.innerHeight * 0.92 && rect.bottom > 0) {
+    // Jika elemen sudah terlihat di dalam viewport saat mount (atau sudah terlewati di atasnya), tampilkan langsung
+    const isPastFold = () => el.getBoundingClientRect().top < window.innerHeight - 12;
+    if (isPastFold()) {
       setShown(true);
       return;
     }
 
+    let done = false;
+    const revealNow = () => {
+      if (done) return;
+      done = true;
+      setShown(true);
+      obs.disconnect();
+      window.removeEventListener("scroll", onScroll);
+    };
+
     const obs = new IntersectionObserver(
       (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          setShown(true);
-          obs.disconnect();
+        if (entries.some((e) => e.isIntersecting || e.boundingClientRect.top < window.innerHeight - 12)) {
+          revealNow();
         }
       },
-      { threshold: 0.12, rootMargin: "0px 0px -32px 0px" }
+      { threshold: 0.01, rootMargin: "0px 0px -12px 0px" }
     );
+    const onScroll = () => {
+      if (isPastFold()) revealNow();
+    };
     obs.observe(el);
-    return () => obs.disconnect();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      obs.disconnect();
+      window.removeEventListener("scroll", onScroll);
+    };
   }, [reduced, shown]);
 
   return (
