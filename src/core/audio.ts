@@ -55,7 +55,7 @@ const UI_DEBOUNCE_MS = 95;
 let ctx: AudioContext | null = null;
 let sfxGain: GainNode | null = null;
 let noiseBuf: AudioBuffer | null = null;
-let sfxOn = true;
+let sfxOn = false;
 const lastPlayed: Record<string, number> = {};
 let lastUiNavPlayed = 0;
 
@@ -273,7 +273,7 @@ export function sfx(name: SfxName, opts?: SfxOptions) {
 
 const BGM_SWITCH_DEBOUNCE_MS = 120;
 
-let musicOn = true;
+let musicOn = false;
 let userUnlocked = false;
 let bgmRouteAllowed = true;
 let autoplayBlocked = false;

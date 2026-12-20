@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, Check, ChevronRight, Coins, Info, Minus, Moon, Plus, Sun, Volume2, VolumeX, X } from "lucide-react";
 import { cn } from "../utils/cn";
-import { bgmTrackForRoute, isAutoplayBlocked, setBgmTrack, sfx, subscribeAudioState, unlockAudio, wasJustAutoUnlocked } from "../core/audio";
+import { bgmTrackForRoute, configureAudio, setBgmTrack, sfx, unlockAudio } from "../core/audio";
 import { DEFAULT_FONT_SCALE } from "../core/storage";
 import { currentPath, go } from "../core/router";
 import { useApp, useUser } from "../core/store";
@@ -367,37 +367,29 @@ export function CelebrationLayer() {
 export function MuteButton({ className }: { className?: string }) {
   const { settings, setSettings } = useApp();
   const on = settings.music || settings.sfx;
-  const autoplayWaiting = useSyncExternalStore(subscribeAudioState, isAutoplayBlocked, () => false);
-  const needsStart = on && autoplayWaiting;
 
   return (
     <Button
       variant="secondary"
       round
-      className={cn("relative", className)}
-      title={needsStart ? "Ketuk untuk menyalakan musik" : on ? "Matikan suara" : "Hidupkan suara"}
-      aria-label={needsStart ? "Aktifkan musik latar" : on ? "Matikan suara" : "Hidupkan suara"}
+      silent
+      className={className}
+      title={on ? "Matikan suara" : "Hidupkan suara"}
+      aria-label={on ? "Matikan suara" : "Hidupkan suara"}
       aria-pressed={!on}
       onClick={() => {
-        // Jika browser menahan autoplay awal, klik pertama langsung menyalakan BGM (tidak perlu mati-nyalakan)
-        if (on && (autoplayWaiting || wasJustAutoUnlocked(600))) {
-          unlockAudio(true);
-          return;
+        const next = !on;
+        if (next) {
+          unlockAudio(false);
+          configureAudio({ music: true, sfx: true });
+          sfx("ui_click");
+        } else {
+          configureAudio({ music: false, sfx: false });
         }
-        if (!on) unlockAudio(false);
-        setSettings({ music: !on, sfx: !on });
+        setSettings({ music: next, sfx: next });
       }}
     >
       {on ? <Volume2 className="size-6" /> : <VolumeX className="size-6" />}
-      {needsStart && (
-        <span
-          aria-hidden
-          className="pointer-events-none absolute -top-0.5 -right-0.5 flex size-2.5"
-        >
-          <span className="absolute inline-flex size-full animate-ping rounded-full bg-[var(--min-accent)] opacity-75" />
-          <span className="relative inline-flex size-2.5 rounded-full bg-[var(--min-accent)]" />
-        </span>
-      )}
     </Button>
   );
 }
@@ -544,13 +536,17 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
   return (
     <Modal open={open} onClose={onClose} title="Pengaturan" actions={<Button onClick={onClose}>Selesai</Button>}>
       {tog("Musik latar (BGM)", settings.music, () => {
+        const nextMusic = !settings.music;
+        if (nextMusic) unlockAudio(false);
+        configureAudio({ music: nextMusic, sfx: settings.sfx });
         sfx("ui_click");
-        if (!settings.music) unlockAudio(false);
-        setSettings({ music: !settings.music });
+        setSettings({ music: nextMusic });
       })}
       {tog("Efek suara (SFX)", settings.sfx, () => {
-        sfx("ui_click");
-        setSettings({ sfx: !settings.sfx });
+        const nextSfx = !settings.sfx;
+        configureAudio({ music: settings.music, sfx: nextSfx });
+        if (nextSfx) sfx("ui_click");
+        setSettings({ sfx: nextSfx });
       })}
       {tog("Layar Penuh", fsActive, () => void toggleFullscreen())}
       {fsNote && (

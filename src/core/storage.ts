@@ -226,7 +226,7 @@ export function markLegacyHandled(uid: string) {
 
 export const DEFAULT_FONT_SCALE = 1.2;
 
-export const defaultSettings: Settings = { music: true, sfx: true, fontScale: DEFAULT_FONT_SCALE, theme: "auto", tim: "", dosen: "" };
+export const defaultSettings: Settings = { music: false, sfx: false, fontScale: DEFAULT_FONT_SCALE, theme: "auto", tim: "", dosen: "" };
 
 /**
  * Deteksi perangkat HP untuk menetapkan default Ukuran Teks (90% di HP, 120% di desktop/laptop)
@@ -257,6 +257,10 @@ export function loadSettings(): Settings {
     return {
       ...base,
       ...parsed,
+      // Audio dimulai nonaktif pada setiap muatan awal agar tombol suara jelas mencerminkan status mati
+      // dan langsung menyala pada 1 klik sesuai kebijakan autoplay browser.
+      music: false,
+      sfx: false,
       fontScale: hasManual ? parsed.fontScale! : base.fontScale,
     };
   } catch {

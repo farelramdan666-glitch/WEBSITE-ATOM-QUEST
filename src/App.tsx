@@ -2,7 +2,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { Lock } from "lucide-react";
 import { AppProvider, useApp } from "./core/store";
 import { go, replace, useRoute } from "./core/router";
-import { bgmTrackForRoute, isBgmPlaying, setBgmRouteAllowed, setBgmTrack, subscribeAudioState, tryAutoplayBgm, unlockAudio } from "./core/audio";
+import { bgmTrackForRoute, setBgmRouteAllowed, setBgmTrack } from "./core/audio";
 import { AtomLogo } from "./components/art/AtomLogo";
 import { AppShell, Button, CelebrationLayer, ConfirmModal, SectionCard, ToastLayer } from "./components/ui";
 import { WebShell } from "./components/WebShell";
@@ -67,7 +67,7 @@ function Router() {
   const fullPath = useRoute();
   const basePath = fullPath.split("?")[0];
 
-  const { data, accessStage, openClassResume, settings, guru, pendingGuruAuth, authReady, kelasConfig, notify } = useApp();
+  const { data, accessStage, openClassResume, guru, pendingGuruAuth, authReady, kelasConfig, notify } = useApp();
   const seg = basePath.split("/").filter(Boolean);
   const head = seg[0] ?? "";
   const lastRedirectRef = useRef<{ from: string; to: string; at: number } | null>(null);
@@ -139,12 +139,8 @@ function Router() {
     replace(redirect);
   }, [basePath, redirect, redirectReason, notify]);
 
-  const basePathRef = useRef(basePath);
-  basePathRef.current = basePath;
-  const musicOnRef = useRef(settings.music);
-  musicOnRef.current = settings.music;
-
   // Pemetaan BGM lintas semua rute (termasuk halaman pembuka /#/ dengan Quantum Lab.mp3).
+  // Audio dimulai nonaktif saat muatan awal; BGM mulai berputar setelah pengguna menyalakan tombol suara / Pengaturan.
   // Sesi Lab/Game/Kuis beralih saat menekan "Mulai" di BriefingCard.
   useEffect(() => {
     setBgmRouteAllowed(true);
@@ -153,61 +149,6 @@ function Router() {
       setBgmTrack(t);
     }
   }, [basePath]);
-
-  // Coba putar BGM langsung saat web pertama kali dibuka (/#/) bila diizinkan browser,
-  // dan pertahankan listener gestur (capture) sampai playback benar-benar terkonfirmasi berjalan.
-  useEffect(() => {
-    setBgmRouteAllowed(true);
-    const getStartTrack = (p: string) => {
-      const rt = bgmTrackForRoute(p);
-      return rt === "lab" || rt === "game" || rt === "quiz" ? "main" : rt;
-    };
-
-    if (musicOnRef.current) {
-      tryAutoplayBgm(getStartTrack(basePathRef.current));
-    }
-
-    let listenersAttached = true;
-    const events = ["pointerdown", "pointerup", "click", "touchend", "keydown"] as const;
-
-    const detach = () => {
-      if (!listenersAttached) return;
-      listenersAttached = false;
-      for (const ev of events) {
-        window.removeEventListener(ev, onGesture, true);
-      }
-    };
-
-    const onGesture = () => {
-      if (!musicOnRef.current) return;
-      if (isBgmPlaying()) {
-        detach();
-        return;
-      }
-      unlockAudio(true, getStartTrack(basePathRef.current));
-    };
-
-    const onPageShow = () => {
-      if (musicOnRef.current && !isBgmPlaying()) {
-        tryAutoplayBgm(getStartTrack(basePathRef.current));
-      }
-    };
-
-    const unsubAudio = subscribeAudioState(() => {
-      if (isBgmPlaying()) detach();
-    });
-
-    for (const ev of events) {
-      window.addEventListener(ev, onGesture, { capture: true, passive: true });
-    }
-    window.addEventListener("pageshow", onPageShow);
-
-    return () => {
-      detach();
-      unsubAudio();
-      window.removeEventListener("pageshow", onPageShow);
-    };
-  }, []);
 
   // Tunggu status auth Firebase selesai sebelum menggambar halaman (hindari kilatan layar login)
   if (!authReady) {

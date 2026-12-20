@@ -21,7 +21,7 @@ import { PetSprite, type PetPose } from "../components/PetSprite";
 import { Button, Modal, MuteButton, ThemeToggleButton } from "../components/ui";
 import { Reveal } from "../components/Reveal";
 import { go } from "../core/router";
-import { sfx, unlockAudio } from "../core/audio";
+import { sfx } from "../core/audio";
 import { useApp } from "../core/store";
 import { OPEN_CLASS_CODE, verifyClassCode } from "../firebase/auth";
 import type { KelasDoc } from "../firebase/firestore";
@@ -199,7 +199,6 @@ export function PublicHomePage() {
     clearGuruRejectedMsg();
     setErr("");
     setBusyRole("siswa");
-    unlockAudio(true, "main");
     sfx("click");
     try {
       const next = await loginStudentWithGoogle();
