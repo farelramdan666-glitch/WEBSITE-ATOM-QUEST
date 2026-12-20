@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -186,6 +186,7 @@ export function PublicHomePage() {
   const [busyRole, setBusyRole] = useState<null | "siswa" | "guru">(null);
   const [err, setErr] = useState("");
   const [infoModal, setInfoModal] = useState<null | "panduan" | "privasi">(null);
+  const navLockRef = useRef(false);
 
   useEffect(() => {
     if (guruRejectedMsg) {
@@ -194,18 +195,22 @@ export function PublicHomePage() {
   }, [guruRejectedMsg]);
 
   const handleStudentLogin = async () => {
-    if (busyRole) return;
+    if (busyRole || navLockRef.current) return;
     clearGuruRejectedMsg();
     setErr("");
     setBusyRole("siswa");
-    unlockAudio(false);
+    unlockAudio(true, "main");
     sfx("click");
     try {
       const next = await loginStudentWithGoogle();
       if (next === "redirect") return;
+      navLockRef.current = true;
       sfx("login_success");
       notify("ok", "Login Google berhasil.");
       go(stageToRoute(next));
+      window.setTimeout(() => {
+        navLockRef.current = false;
+      }, 600);
     } catch (e: unknown) {
       const msg = (e as Error)?.message || "Gagal login. Coba lagi.";
       setErr(msg);
@@ -595,6 +600,7 @@ export function KelasCodePage() {
   const [busySave, setBusySave] = useState(false);
   const [busyOpenAction, setBusyOpenAction] = useState(false);
   const [confirmRestartOpen, setConfirmRestartOpen] = useState(false);
+  const openNavLockRef = useRef(false);
 
   const [failCount, setFailCount] = useState(0);
   const [lockUntil, setLockUntil] = useState(0);
@@ -735,6 +741,9 @@ export function KelasCodePage() {
                   type="button"
                   disabled={busyOpenAction}
                   onClick={() => {
+                    if (openNavLockRef.current || busyOpenAction) return;
+                    openNavLockRef.current = true;
+                    setBusyOpenAction(true);
                     sfx("login_success");
                     resumeOpenClassSession();
                     notify("ok", "Melanjutkan Sesi Terbuka.");
@@ -742,7 +751,7 @@ export function KelasCodePage() {
                   }}
                   className="min-btn min-btn-primary !min-h-[52px] w-full !justify-between !px-5 !text-base"
                 >
-                  <span>Lanjutkan Sesi Terbuka</span>
+                  <span>{busyOpenAction ? "Membuka..." : "Lanjutkan Sesi Terbuka"}</span>
                   <ArrowRight className="size-5" aria-hidden />
                 </button>
 

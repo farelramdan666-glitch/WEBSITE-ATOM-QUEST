@@ -28,8 +28,8 @@ export const PENGEMBANG_INFO = {
     mataKuliah: "Pengembangan Multimedia Interaktif",
     dosenPengampu: "",
   },
-  versi: "v2.1.0",
-  tanggalPembaruan: "12 Desember 2026",
+  versi: "v2.2.0",
+  tanggalPembaruan: "20 Desember 2026",
   kontak: {
     email: "",
   },

@@ -2,7 +2,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { Lock } from "lucide-react";
 import { AppProvider, useApp } from "./core/store";
 import { go, replace, useRoute } from "./core/router";
-import { bgmTrackForRoute, setBgmRouteAllowed, setBgmTrack, stopBgm, unlockAudio } from "./core/audio";
+import { bgmTrackForRoute, isBgmPlaying, setBgmRouteAllowed, setBgmTrack, tryAutoplayBgm, unlockAudio } from "./core/audio";
 import { AtomLogo } from "./components/art/AtomLogo";
 import { AppShell, Button, CelebrationLayer, ConfirmModal, SectionCard, ToastLayer } from "./components/ui";
 import { WebShell } from "./components/WebShell";
@@ -67,9 +67,10 @@ function Router() {
   const fullPath = useRoute();
   const basePath = fullPath.split("?")[0];
 
-  const { data, accessStage, settings, guru, pendingGuruAuth, authReady, kelasConfig, notify } = useApp();
+  const { data, accessStage, openClassResume, settings, guru, pendingGuruAuth, authReady, kelasConfig, notify } = useApp();
   const seg = basePath.split("/").filter(Boolean);
   const head = seg[0] ?? "";
+  const lastRedirectRef = useRef<{ from: string; to: string; at: number } | null>(null);
 
   // Penjaga rute terpusat berdasarkan state machine: anonim -> login -> kelas_terverifikasi -> karakter_dipilih -> siap
   let redirect: string | null = null;
@@ -84,7 +85,12 @@ function Router() {
   } else if (head === "pengembang" || head === "gaya") {
     // Halaman Pengembang & galeri gaya boleh diakses kapan saja (publik maupun sudah login)
   } else if (authReady) {
-    if (LEARN_ROUTES.includes(head)) {
+    // Tahan tampilan "Pilih Sesi Belajarmu" di /kode-kelas selama openClassResume aktif (cegah auto-skip ke /home)
+    if (openClassResume) {
+      if (head !== "kode-kelas") {
+        redirect = "/kode-kelas";
+      }
+    } else if (LEARN_ROUTES.includes(head)) {
       if (accessStage !== "siap") {
         redirect = stageToRoute(accessStage);
         redirectReason = STAGE_BLOCK_MSG[accessStage];
@@ -125,56 +131,63 @@ function Router() {
 
   useEffect(() => {
     if (!redirect) return;
+    const now = Date.now();
+    const prev = lastRedirectRef.current;
+    if (prev && prev.from === basePath && prev.to === redirect && now - prev.at < 300) return;
+    lastRedirectRef.current = { from: basePath, to: redirect, at: now };
     if (redirectReason) notify("info", redirectReason);
     replace(redirect);
-  }, [redirect, redirectReason, notify]);
+  }, [basePath, redirect, redirectReason, notify]);
 
   const basePathRef = useRef(basePath);
   basePathRef.current = basePath;
   const musicOnRef = useRef(settings.music);
   musicOnRef.current = settings.music;
 
-  // Jangan memutar BGM otomatis di halaman pembuka (/#/).
-  // Saat masuk rute aplikasi lain setelah audio ter-unlock, crossfade halus ke track sesuai sesi.
+  // Pemetaan BGM lintas semua rute (termasuk halaman pembuka /#/ dengan Quantum Lab.mp3).
+  // Sesi Lab/Game/Kuis beralih saat menekan "Mulai" di BriefingCard.
   useEffect(() => {
-    const isLanding = basePath === "/" || basePath === "";
-    setBgmRouteAllowed(!isLanding);
-    if (isLanding) {
-      stopBgm();
-      return;
-    }
+    setBgmRouteAllowed(true);
     const t = bgmTrackForRoute(basePath);
     if (t === "main" || t === "materi" || t === "pet") {
       setBgmTrack(t);
     }
   }, [basePath]);
 
-  // Unlock audio secara aman pada gestur pertama (pointerdown / click / keydown) tanpa NotAllowedError.
-  // Di halaman pembuka (/#/), audio hanya di-unlock tanpa langsung menyalakan BGM.
-  // Di rute Lab/Game/Kuis (sedang di BriefingCard), mulai dari Main Theme; track sesi aktif saat klik "Mulai".
+  // Coba putar BGM langsung saat web pertama kali dibuka (/#/) bila diizinkan browser,
+  // dan pasang fallback unlock halus pada gestur pertama bila browser menahan autoplay.
   useEffect(() => {
-    const onFirstGesture = () => {
-      const pathNow = basePathRef.current;
-      const isLanding = pathNow === "/" || pathNow === "";
-      setBgmRouteAllowed(!isLanding);
-      if (isLanding) {
-        unlockAudio(false);
-      } else {
-        const routeTrack = bgmTrackForRoute(pathNow);
-        const startTrack = routeTrack === "lab" || routeTrack === "game" || routeTrack === "quiz" ? "main" : routeTrack;
+    setBgmRouteAllowed(true);
+    const getStartTrack = (p: string) => {
+      const rt = bgmTrackForRoute(p);
+      return rt === "lab" || rt === "game" || rt === "quiz" ? "main" : rt;
+    };
+
+    if (musicOnRef.current) {
+      tryAutoplayBgm(getStartTrack(basePathRef.current));
+    }
+
+    const onGesture = () => {
+      const startTrack = getStartTrack(basePathRef.current);
+      if (!isBgmPlaying()) {
         unlockAudio(musicOnRef.current, startTrack);
       }
-      window.removeEventListener("pointerdown", onFirstGesture);
-      window.removeEventListener("click", onFirstGesture);
-      window.removeEventListener("keydown", onFirstGesture);
+      if (isBgmPlaying() || !musicOnRef.current) {
+        window.removeEventListener("pointerdown", onGesture);
+        window.removeEventListener("click", onGesture);
+        window.removeEventListener("keydown", onGesture);
+        window.removeEventListener("touchstart", onGesture);
+      }
     };
-    window.addEventListener("pointerdown", onFirstGesture, { passive: true });
-    window.addEventListener("click", onFirstGesture, { passive: true });
-    window.addEventListener("keydown", onFirstGesture, { passive: true });
+    window.addEventListener("pointerdown", onGesture, { passive: true });
+    window.addEventListener("click", onGesture, { passive: true });
+    window.addEventListener("keydown", onGesture, { passive: true });
+    window.addEventListener("touchstart", onGesture, { passive: true });
     return () => {
-      window.removeEventListener("pointerdown", onFirstGesture);
-      window.removeEventListener("click", onFirstGesture);
-      window.removeEventListener("keydown", onFirstGesture);
+      window.removeEventListener("pointerdown", onGesture);
+      window.removeEventListener("click", onGesture);
+      window.removeEventListener("keydown", onGesture);
+      window.removeEventListener("touchstart", onGesture);
     };
   }, []);
 

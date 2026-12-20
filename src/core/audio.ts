@@ -1,5 +1,5 @@
 /**
- * Audio Manager ATOM QUEST v2.1.0:
+ * Audio Manager ATOM QUEST v2.2.0:
  * - BGM: 6 track MP3 asli dengan crossfade halus (~850ms), anti-overlap ketat, dan autoplay unlock aman
  * - SFX: Web Audio API Synthesizer (one-shot, DynamicsCompressor, cooldown anti-spam 80ms)
  * - Mute BGM & Mute SFX terpisah, tersimpan di localStorage via settings
@@ -275,7 +275,7 @@ const BGM_SWITCH_DEBOUNCE_MS = 120;
 
 let musicOn = true;
 let userUnlocked = false;
-let bgmRouteAllowed = false;
+let bgmRouteAllowed = true;
 let currentTrack: BgmTrack = "main";
 let activeTrack: BgmTrack | null = null;
 let activeDeck: HTMLAudioElement | null = null;
@@ -407,6 +407,23 @@ function crossfadeTo(track: BgmTrack, durationMs = BGM_CROSSFADE_MS) {
         userUnlocked = false;
       }
     });
+}
+
+export function isBgmPlaying(): boolean {
+  return Boolean(activeDeck && !activeDeck.paused);
+}
+
+/**
+ * Coba memutar BGM segera saat halaman dimuat (termasuk halaman pembuka /#/).
+ * Bila kebijakan autoplay browser memblokir (NotAllowedError), error ditangani senyap
+ * dan BGM akan langsung menyala halus pada gestur pertama (klik/sentuh/tombol).
+ */
+export function tryAutoplayBgm(track?: BgmTrack) {
+  if (track) currentTrack = track;
+  if (!musicOn || !bgmRouteAllowed || document.hidden) return;
+  if (activeDeck && activeTrack === currentTrack && !activeDeck.paused) return;
+  userUnlocked = true;
+  crossfadeTo(currentTrack, 700);
 }
 
 export function unlockAudio(playNow = true, track?: BgmTrack) {

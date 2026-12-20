@@ -79,6 +79,24 @@ export interface PendingGuruAuth {
 
 const GURU_KEY = "atomquest.guru.v1";
 const DAILY_KEY = "atomquest.daily.v1";
+const OPEN_CLASS_CONFIRMED_KEY = "atomquest.openclass.confirmed.v1";
+
+function isOpenClassConfirmedFor(uid: string): boolean {
+  try {
+    return sessionStorage.getItem(OPEN_CLASS_CONFIRMED_KEY) === uid;
+  } catch {
+    return false;
+  }
+}
+
+function markOpenClassConfirmed(uid: string | null) {
+  try {
+    if (uid) sessionStorage.setItem(OPEN_CLASS_CONFIRMED_KEY, uid);
+    else sessionStorage.removeItem(OPEN_CLASS_CONFIRMED_KEY);
+  } catch {
+    // abaikan
+  }
+}
 
 export interface DailyMission {
   date: string;
@@ -188,7 +206,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [openClassResume, setOpenClassResume] = useState<AccountDraft | null>(null);
   const openClassResumeRef = useRef<AccountDraft | null>(null);
   openClassResumeRef.current = openClassResume;
-  const freshLoginUidRef = useRef<string | null>(null);
+  const studentLoginInFlightRef = useRef(false);
   const [authReady, setAuthReady] = useState(!isFirebaseConfigured);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [celebrations, setCelebrations] = useState<Celebration[]>([]);
@@ -333,6 +351,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const clearSessionState = useCallback(() => {
     // Bersihkan state sesi aktif di memori saja — JANGAN menghapus progres tersimpan (termasuk scoped userId + KMA-E5UV)
+    markOpenClassConfirmed(null);
+    openClassResumeRef.current = null;
     setGuruSession(null);
     setPendingGuruAuth(null);
     setOpenClassResume(null);
@@ -344,6 +364,41 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setDailyMission({ date: todayStr(), concept: false, lab: false, game: false });
     persistAccount(null);
   }, [persistAccount, setGuruSession]);
+
+  // Terapkan AccountDraft hasil resolusi: jika kelas terakhir KMA-E5UV dan sesi belum dikonfirmasi
+  // pada tab/login ini, tahan di /kode-kelas dengan kartu "Pilih Sesi Belajarmu" (cegah auto-skip ke /home).
+  const applyResolvedStudentDraft = useCallback(
+    (draft: AccountDraft, forceOpenClassPrompt = false): AccessStage => {
+      const uid = draft.auth.uid;
+      if (
+        draft.stage === "siap" &&
+        draft.kodeKelas === OPEN_CLASS_CODE &&
+        draft.userData &&
+        (forceOpenClassPrompt || !isOpenClassConfirmedFor(uid))
+      ) {
+        openClassResumeRef.current = draft;
+        setOpenClassResume(draft);
+        const choiceDraft: AccountDraft = {
+          auth: draft.auth,
+          stage: "login",
+          kodeKelas: OPEN_CLASS_CODE,
+          absen: draft.absen,
+          character: draft.character,
+          petType: draft.petType,
+          petName: draft.petName,
+        };
+        accountRef.current = choiceDraft;
+        dataRef.current = null;
+        setAccount(choiceDraft);
+        return "login";
+      }
+      openClassResumeRef.current = null;
+      setOpenClassResume(null);
+      persistAccount(draft);
+      return draft.stage;
+    },
+    [persistAccount]
+  );
 
   // Pantau status auth Firebase & tangani redirect Google sebelum UI dirender
   useEffect(() => {
@@ -415,13 +470,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
         }
 
         if (!redirectHandled) {
-          // Bila user baru saja klik login dan sudah memicu pilihan Sesi Terbuka (KMA-E5UV), jangan timpa state pilihan itu
-          if (freshLoginUidRef.current === user.uid && openClassResumeRef.current) {
+          // Guard anti race condition: saat popup login siswa sedang berlangsung, biar loginStudentWithGoogle yang menentukan state.
+          if (studentLoginInFlightRef.current) {
+            if (!cancelled) setAuthReady(true);
+            return;
+          }
+          // Bila kartu pilihan "Pilih Sesi Belajarmu" sudah aktif untuk UID ini, tahan dan jangan timpa!
+          if (openClassResumeRef.current && openClassResumeRef.current.auth.uid === user.uid) {
             if (!cancelled) setAuthReady(true);
             return;
           }
           const draft = await resolveSignedInProfile(userToAuthProfile(user));
-          if (!cancelled) persistAccount(draft);
+          if (!cancelled && !studentLoginInFlightRef.current) {
+            // Cek ulang kalau popup login selesai selama resolveSignedInProfile berjalan
+            if (openClassResumeRef.current && openClassResumeRef.current.auth.uid === user.uid) {
+              setAuthReady(true);
+              return;
+            }
+            applyResolvedStudentDraft(draft, false);
+          }
         }
         if (!cancelled) setAuthReady(true);
       });
@@ -433,7 +500,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [clearSessionState, persistAccount, resolveSignedInProfile, setGuruSession]);
+  }, [applyResolvedStudentDraft, clearSessionState, resolveSignedInProfile, setGuruSession]);
 
   const refreshKelasAndSoal = useCallback(async () => {
     const acc = accountRef.current;
@@ -538,6 +605,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         userData: next,
       };
       persistAccount(updatedAcc);
+      if (updatedAcc.kodeKelas === OPEN_CLASS_CODE) {
+        markOpenClassConfirmed(curAcc.auth.uid);
+      }
 
       if (updatedAcc.kodeKelas) {
         saveScopedProgress(curAcc.auth.uid, updatedAcc.kodeKelas, next);
@@ -594,33 +664,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const loginStudentWithGoogle = useCallback(async (): Promise<AccessStage | "redirect"> => {
-    const res = await loginWithGoogle();
-    if (res.redirected || !res.profile) return "redirect";
-    const draft = await resolveSignedInProfile(res.profile);
-    // Bila kelas terakhir adalah Kelas Terbuka (KMA-E5UV) dengan progres tersimpan,
-    // tampilkan kartu pilihan: (a) Lanjutkan Sesi Terbuka, (b) Mulai Ulang Sesi Terbuka, (c) Masukkan Kode Kelas Guru.
-    if (draft.stage === "siap" && draft.kodeKelas === OPEN_CLASS_CODE && draft.userData) {
-      freshLoginUidRef.current = res.profile.uid;
-      setOpenClassResume(draft);
-      const choiceDraft: AccountDraft = {
-        auth: draft.auth,
-        stage: "login",
-        kodeKelas: OPEN_CLASS_CODE,
-        absen: draft.absen,
-        character: draft.character,
-        petType: draft.petType,
-        petName: draft.petName,
-      };
-      accountRef.current = choiceDraft;
-      dataRef.current = null;
-      setAccount(choiceDraft);
-      return "login";
+    studentLoginInFlightRef.current = true;
+    try {
+      const res = await loginWithGoogle();
+      if (res.redirected || !res.profile) return "redirect";
+      const draft = await resolveSignedInProfile(res.profile);
+      return applyResolvedStudentDraft(draft, true);
+    } finally {
+      studentLoginInFlightRef.current = false;
     }
-    freshLoginUidRef.current = null;
-    setOpenClassResume(null);
-    persistAccount(draft);
-    return draft.stage;
-  }, [persistAccount, resolveSignedInProfile]);
+  }, [applyResolvedStudentDraft, resolveSignedInProfile]);
 
   const loginTeacherWithGoogle = useCallback(async (): Promise<"ok" | "pending" | "redirect"> => {
     setGuruRejectedMsg("");
@@ -684,6 +737,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             userData: hydrated,
           };
           persistAccount(readyAcc);
+          if (kodeKelas === OPEN_CLASS_CODE) markOpenClassConfirmed(curAcc.auth.uid);
           saveSiswaDoc(kodeKelas, curAcc.auth.uid, absen, hydrated).catch(() => {});
           return "siap";
         }
@@ -832,7 +886,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const resumeOpenClassSession = useCallback(() => {
     const saved = openClassResumeRef.current;
     if (!saved) return;
-    freshLoginUidRef.current = null;
+    markOpenClassConfirmed(saved.auth.uid);
+    openClassResumeRef.current = null;
     setOpenClassResume(null);
     persistAccount(saved);
   }, [persistAccount]);
@@ -841,7 +896,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const saved = openClassResumeRef.current;
     const curAcc = saved ?? accountRef.current;
     if (!curAcc) return;
-    freshLoginUidRef.current = null;
+    markOpenClassConfirmed(curAcc.auth.uid);
+    openClassResumeRef.current = null;
     setOpenClassResume(null);
     clearScopedProgress(curAcc.auth.uid, OPEN_CLASS_CODE);
     const freshUser = createUser({
@@ -870,7 +926,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [persistAccount]);
 
   const dismissOpenClassResume = useCallback(() => {
-    freshLoginUidRef.current = null;
+    openClassResumeRef.current = null;
     setOpenClassResume(null);
   }, []);
 

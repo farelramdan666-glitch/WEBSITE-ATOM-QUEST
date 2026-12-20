@@ -12,6 +12,7 @@ import type { KelasDoc } from "../firebase/firestore";
 import { LENCANA } from "../data/lencana";
 import { TUJUAN } from "../data/tujuan";
 import { MATERI } from "../data/materi";
+import { PENGEMBANG_INFO } from "../data/pengembang";
 import { cn } from "../utils/cn";
 
 export function PetunjukContent() {
@@ -547,9 +548,14 @@ export function ProfilPage() {
             </section>
 
             <section className="min-card space-y-3 p-5 sm:p-6">
-              <h3 className="font-display text-lg font-bold text-[var(--min-text)]">Tentang Aplikasi</h3>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-display text-lg font-bold text-[var(--min-text)]">Tentang Aplikasi</h3>
+                <span className="rounded-full border border-[var(--min-border)] bg-[var(--min-surface-alt)] px-2.5 py-0.5 font-display text-xs font-bold text-[var(--min-link)]">
+                  {PENGEMBANG_INFO.versi} · {PENGEMBANG_INFO.tanggalPembaruan}
+                </span>
+              </div>
               <p className="text-sm font-semibold leading-relaxed text-[var(--min-muted)]">
-                <strong className="text-[var(--min-text)]">ATOM QUEST: Petualangan Struktur Atom</strong> (v2.1.0) adalah media pembelajaran interaktif Kimia Kelas X (Fase E) untuk SMA / MA, dikembangkan oleh mahasiswa S1 Teknologi Pendidikan, Universitas Negeri Surabaya — PSDKU Kampus 5 Magetan.
+                <strong className="text-[var(--min-text)]">ATOM QUEST: Petualangan Struktur Atom</strong> ({PENGEMBANG_INFO.versi}, pembaruan {PENGEMBANG_INFO.tanggalPembaruan}) adalah media pembelajaran interaktif Kimia Kelas X (Fase E) untuk SMA / MA, dikembangkan oleh mahasiswa S1 Teknologi Pendidikan, Universitas Negeri Surabaya — PSDKU Kampus 5 Magetan.
               </p>
               <button
                 type="button"
