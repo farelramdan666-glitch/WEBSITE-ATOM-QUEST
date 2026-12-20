@@ -1,4 +1,4 @@
-const CACHE = "atom-quest-v2-21";
+const CACHE = "atom-quest-v2-22";
 const PRECACHE = ["/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/aset-asli/atom.png", "/aset-asli/bg-lab.png"];
 
 self.addEventListener("install", (e) => {
@@ -23,6 +23,8 @@ self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET") return;
   const url = new URL(e.request.url);
   if (url.origin !== self.location.origin) return;
+  // Biarkan streaming audio MP3 dan HTTP Range request langsung ke jaringan (hindari error 206 Cache.put)
+  if (e.request.headers.has("range") || url.pathname.startsWith("/audio/")) return;
 
   const isHtml =
     e.request.mode === "navigate" ||

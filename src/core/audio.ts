@@ -276,13 +276,34 @@ const BGM_SWITCH_DEBOUNCE_MS = 120;
 let musicOn = true;
 let userUnlocked = false;
 let bgmRouteAllowed = true;
+let autoplayBlocked = false;
+let lastAutoUnlockAt = 0;
 let currentTrack: BgmTrack = "main";
 let activeTrack: BgmTrack | null = null;
 let activeDeck: HTMLAudioElement | null = null;
+let activeDeckConfirmed = false;
 let fadingDeck: HTMLAudioElement | null = null;
 let fadeRaf: number | null = null;
 let switchDebounceTimer: number | null = null;
 let fadeSeq = 0;
+
+const audioStateListeners = new Set<() => void>();
+function emitAudioState() {
+  audioStateListeners.forEach((fn) => {
+    try {
+      fn();
+    } catch {
+      // abaikan
+    }
+  });
+}
+
+export function subscribeAudioState(fn: () => void): () => void {
+  audioStateListeners.add(fn);
+  return () => {
+    audioStateListeners.delete(fn);
+  };
+}
 
 export function setBgmRouteAllowed(allowed: boolean) {
   bgmRouteAllowed = allowed;
@@ -326,48 +347,90 @@ function createDeck(track: BgmTrack): HTMLAudioElement {
   return a;
 }
 
-function crossfadeTo(track: BgmTrack, durationMs = BGM_CROSSFADE_MS) {
-  if (!musicOn || !userUnlocked || !bgmRouteAllowed || document.hidden) return;
-  // Cegah pembuatan ulang Audio ganda saat track yang sama sudah berjalan atau sedang buffering
-  if (activeDeck && activeTrack === track) {
-    if (!activeDeck.paused) activeDeck.volume = BGM_VOLUME;
+function crossfadeTo(track: BgmTrack, durationMs = BGM_CROSSFADE_MS, fromGesture = false) {
+  if (!musicOn || !bgmRouteAllowed || document.hidden) return;
+  if (!fromGesture && !userUnlocked) return;
+
+  // Sudah benar-benar terkonfirmasi bermain untuk track yang sama
+  if (activeDeck && activeTrack === track && activeDeckConfirmed && !activeDeck.paused) {
+    if (fadeRaf === null) activeDeck.volume = BGM_VOLUME;
+    return;
+  }
+
+  // Jika autoplay non-gestur untuk track yang sama masih buffering, jangan buat ulang dari non-gestur
+  if (!fromGesture && activeDeck && activeTrack === track && !activeDeckConfirmed) {
     return;
   }
 
   const seq = ++fadeSeq;
+  const wasSilentBefore = !activeDeckConfirmed || !activeDeck || activeDeck.paused;
+  const canReusePending = Boolean(
+    fromGesture && activeDeck && activeTrack === track && !activeDeckConfirmed && !activeDeck.error
+  );
 
-  // Hentikan deck fade lama bila ada pergantian cepat (cegah overlap ganda)
-  clearFade();
+  let outgoing: HTMLAudioElement | null = null;
+  let incoming: HTMLAudioElement;
 
-  const outgoing = activeDeck;
-  const incoming = createDeck(track);
-  fadingDeck = outgoing;
-  activeDeck = incoming;
-  activeTrack = track;
+  if (canReusePending && activeDeck) {
+    // Gunakan ulang deck yang sudah mulai buffering agar play() di dalam gestur pengguna langsung jalan instan
+    incoming = activeDeck;
+    outgoing = fadingDeck;
+  } else {
+    clearFade();
+    if (activeDeck && activeDeckConfirmed && !activeDeck.paused) {
+      outgoing = activeDeck;
+    } else if (activeDeck) {
+      stopDeck(activeDeck);
+    }
+    incoming = createDeck(track);
+    fadingDeck = outgoing;
+    activeDeck = incoming;
+    activeTrack = track;
+    activeDeckConfirmed = false;
+  }
 
   const startVolOut = outgoing ? outgoing.volume : 0;
+
+  if (fromGesture && wasSilentBefore) {
+    lastAutoUnlockAt = performance.now();
+  }
 
   void incoming
     .play()
     .then(() => {
-      if (seq !== fadeSeq || !musicOn || !bgmRouteAllowed || document.hidden) {
-        stopDeck(incoming);
-        if (seq === fadeSeq) {
-          stopDeck(outgoing);
-          fadingDeck = null;
-          activeDeck = null;
-          activeTrack = null;
-        }
+      if (seq !== fadeSeq) {
+        if (incoming !== activeDeck) stopDeck(incoming);
         return;
       }
+      if (!musicOn || !bgmRouteAllowed || document.hidden) {
+        stopDeck(incoming);
+        stopDeck(outgoing);
+        fadingDeck = null;
+        activeDeck = null;
+        activeTrack = null;
+        activeDeckConfirmed = false;
+        emitAudioState();
+        return;
+      }
+
+      activeDeckConfirmed = true;
+      userUnlocked = true;
+      autoplayBlocked = false;
+      if (fromGesture && wasSilentBefore) {
+        lastAutoUnlockAt = performance.now();
+      }
+      emitAudioState();
+
       if (durationMs <= 50) {
         incoming.volume = BGM_VOLUME;
         stopDeck(outgoing);
         fadingDeck = null;
         return;
       }
-      // Mulai timer ramping tepat saat audio baru benar-benar mulai bermain (hindari lompatan volume)
+
+      // Mulai timer ramping tepat saat audio baru benar-benar mulai bermain
       const startTime = performance.now();
+      const baseFloor = outgoing ? 0 : 0.14;
       const step = (now: number) => {
         if (seq !== fadeSeq) return;
         if (!musicOn || !bgmRouteAllowed || document.hidden) {
@@ -377,11 +440,13 @@ function crossfadeTo(track: BgmTrack, durationMs = BGM_CROSSFADE_MS) {
           fadingDeck = null;
           activeDeck = null;
           activeTrack = null;
+          activeDeckConfirmed = false;
+          emitAudioState();
           return;
         }
         const t = Math.min(1, (now - startTime) / durationMs);
-        // Kurva equal-power (sin/cos) agar perpindahan volume terasa halus tanpa penurunan mendadak
-        const inGain = Math.sin(t * Math.PI * 0.5);
+        // Kurva equal-power (sin/cos) agar perpindahan volume halus tanpa lonjakan
+        const inGain = baseFloor + (1 - baseFloor) * Math.sin(t * Math.PI * 0.5);
         const outGain = Math.cos(t * Math.PI * 0.5);
         incoming.volume = Math.min(BGM_VOLUME, BGM_VOLUME * inGain);
         if (outgoing) outgoing.volume = Math.max(0, startVolOut * outGain);
@@ -398,32 +463,51 @@ function crossfadeTo(track: BgmTrack, durationMs = BGM_CROSSFADE_MS) {
       fadeRaf = window.requestAnimationFrame(step);
     })
     .catch(() => {
-      // Autoplay diblokir browser -> tunggu interaksi pengguna berikutnya
-      if (seq === fadeSeq) {
-        stopDeck(incoming);
-        activeDeck = outgoing;
-        activeTrack = outgoing ? currentTrack : null;
-        fadingDeck = null;
-        userUnlocked = false;
+      if (seq !== fadeSeq) {
+        if (incoming !== activeDeck) stopDeck(incoming);
+        return;
       }
+      // Autoplay / gestur awal ditolak browser -> bersihkan state dan biarkan listener gestur tetap aktif
+      activeDeckConfirmed = false;
+      stopDeck(incoming);
+      if (outgoing && !outgoing.paused) {
+        activeDeck = outgoing;
+        activeDeckConfirmed = true;
+        activeTrack = currentTrack;
+      } else {
+        activeDeck = null;
+        activeTrack = null;
+        userUnlocked = false;
+        autoplayBlocked = true;
+      }
+      fadingDeck = null;
+      emitAudioState();
     });
 }
 
 export function isBgmPlaying(): boolean {
-  return Boolean(activeDeck && !activeDeck.paused);
+  return Boolean(activeDeck && activeDeckConfirmed && !activeDeck.paused);
+}
+
+export function isAutoplayBlocked(): boolean {
+  return Boolean(musicOn && bgmRouteAllowed && autoplayBlocked && !isBgmPlaying());
+}
+
+export function wasJustAutoUnlocked(windowMs = 500): boolean {
+  return lastAutoUnlockAt > 0 && performance.now() - lastAutoUnlockAt < windowMs;
 }
 
 /**
  * Coba memutar BGM segera saat halaman dimuat (termasuk halaman pembuka /#/).
- * Bila kebijakan autoplay browser memblokir (NotAllowedError), error ditangani senyap
- * dan BGM akan langsung menyala halus pada gestur pertama (klik/sentuh/tombol).
+ * Bila kebijakan autoplay browser memblokir (NotAllowedError), error ditangani senyap,
+ * state `autoplayBlocked` ditandai, dan BGM akan langsung menyala pada gestur pertama.
  */
 export function tryAutoplayBgm(track?: BgmTrack) {
   if (track) currentTrack = track;
   if (!musicOn || !bgmRouteAllowed || document.hidden) return;
-  if (activeDeck && activeTrack === currentTrack && !activeDeck.paused) return;
+  if (isBgmPlaying() && activeTrack === currentTrack) return;
   userUnlocked = true;
-  crossfadeTo(currentTrack, 700);
+  crossfadeTo(currentTrack, 550, false);
 }
 
 export function unlockAudio(playNow = true, track?: BgmTrack) {
@@ -431,8 +515,8 @@ export function unlockAudio(playNow = true, track?: BgmTrack) {
   ensureContext();
   if (track) currentTrack = track;
   if (!playNow || !musicOn || !bgmRouteAllowed || document.hidden) return;
-  if (activeDeck && activeTrack === currentTrack && !activeDeck.paused) return;
-  crossfadeTo(currentTrack, activeDeck ? BGM_CROSSFADE_MS : 750);
+  if (isBgmPlaying() && activeTrack === currentTrack) return;
+  crossfadeTo(currentTrack, activeDeckConfirmed ? BGM_CROSSFADE_MS : 450, true);
 }
 
 export function startBgm(track?: BgmTrack) {
@@ -441,16 +525,25 @@ export function startBgm(track?: BgmTrack) {
   userUnlocked = true;
   if (!musicOn || !bgmRouteAllowed || document.hidden) return;
 
-  if (activeDeck && activeTrack === currentTrack) {
+  if (activeDeck && activeTrack === currentTrack && activeDeckConfirmed) {
     if (activeDeck.paused) {
       activeDeck.volume = BGM_VOLUME;
-      void activeDeck.play().catch(() => {
-        userUnlocked = false;
-      });
+      void activeDeck
+        .play()
+        .then(() => {
+          autoplayBlocked = false;
+          emitAudioState();
+        })
+        .catch(() => {
+          activeDeckConfirmed = false;
+          userUnlocked = false;
+          autoplayBlocked = true;
+          emitAudioState();
+        });
     }
     return;
   }
-  crossfadeTo(currentTrack, activeDeck ? BGM_CROSSFADE_MS : 750);
+  crossfadeTo(currentTrack, activeDeckConfirmed ? BGM_CROSSFADE_MS : 450, true);
 }
 
 export function stopBgm() {
@@ -460,6 +553,9 @@ export function stopBgm() {
   stopDeck(activeDeck);
   activeDeck = null;
   activeTrack = null;
+  activeDeckConfirmed = false;
+  autoplayBlocked = false;
+  emitAudioState();
 }
 
 /**
@@ -467,7 +563,7 @@ export function stopBgm() {
  * tidak memicu race condition atau double-play.
  */
 export function setBgmTrack(track: BgmTrack) {
-  if (currentTrack === track && activeDeck && activeTrack === track && !activeDeck.paused) {
+  if (currentTrack === track && isBgmPlaying() && activeTrack === track) {
     return;
   }
   currentTrack = track;
@@ -476,7 +572,7 @@ export function setBgmTrack(track: BgmTrack) {
   switchDebounceTimer = window.setTimeout(() => {
     switchDebounceTimer = null;
     if (!musicOn || !userUnlocked || !bgmRouteAllowed || document.hidden) return;
-    crossfadeTo(currentTrack, BGM_CROSSFADE_MS);
+    crossfadeTo(currentTrack, BGM_CROSSFADE_MS, false);
   }, BGM_SWITCH_DEBOUNCE_MS);
 }
 
@@ -508,7 +604,7 @@ export function configureAudio(opts: { music: boolean; sfx: boolean }) {
   }
   if (!musicOn) {
     stopBgm();
-  } else if (!wasMusic && userUnlocked && bgmRouteAllowed) {
+  } else if (!wasMusic && bgmRouteAllowed) {
     startBgm(currentTrack);
   }
 }
@@ -521,11 +617,11 @@ if (typeof document !== "undefined") {
       clearFade();
       if (activeDeck && !activeDeck.paused) activeDeck.pause();
     } else if (musicOn && userUnlocked && bgmRouteAllowed) {
-      if (activeDeck) {
+      if (activeDeck && activeDeckConfirmed) {
         activeDeck.volume = BGM_VOLUME;
         void activeDeck.play().catch(() => {});
       } else {
-        startBgm(currentTrack);
+        tryAutoplayBgm(currentTrack);
       }
     }
   });

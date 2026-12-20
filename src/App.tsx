@@ -2,7 +2,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { Lock } from "lucide-react";
 import { AppProvider, useApp } from "./core/store";
 import { go, replace, useRoute } from "./core/router";
-import { bgmTrackForRoute, isBgmPlaying, setBgmRouteAllowed, setBgmTrack, tryAutoplayBgm, unlockAudio } from "./core/audio";
+import { bgmTrackForRoute, isBgmPlaying, setBgmRouteAllowed, setBgmTrack, subscribeAudioState, tryAutoplayBgm, unlockAudio } from "./core/audio";
 import { AtomLogo } from "./components/art/AtomLogo";
 import { AppShell, Button, CelebrationLayer, ConfirmModal, SectionCard, ToastLayer } from "./components/ui";
 import { WebShell } from "./components/WebShell";
@@ -155,7 +155,7 @@ function Router() {
   }, [basePath]);
 
   // Coba putar BGM langsung saat web pertama kali dibuka (/#/) bila diizinkan browser,
-  // dan pasang fallback unlock halus pada gestur pertama bila browser menahan autoplay.
+  // dan pertahankan listener gestur (capture) sampai playback benar-benar terkonfirmasi berjalan.
   useEffect(() => {
     setBgmRouteAllowed(true);
     const getStartTrack = (p: string) => {
@@ -167,27 +167,45 @@ function Router() {
       tryAutoplayBgm(getStartTrack(basePathRef.current));
     }
 
-    const onGesture = () => {
-      const startTrack = getStartTrack(basePathRef.current);
-      if (!isBgmPlaying()) {
-        unlockAudio(musicOnRef.current, startTrack);
-      }
-      if (isBgmPlaying() || !musicOnRef.current) {
-        window.removeEventListener("pointerdown", onGesture);
-        window.removeEventListener("click", onGesture);
-        window.removeEventListener("keydown", onGesture);
-        window.removeEventListener("touchstart", onGesture);
+    let listenersAttached = true;
+    const events = ["pointerdown", "pointerup", "click", "touchend", "keydown"] as const;
+
+    const detach = () => {
+      if (!listenersAttached) return;
+      listenersAttached = false;
+      for (const ev of events) {
+        window.removeEventListener(ev, onGesture, true);
       }
     };
-    window.addEventListener("pointerdown", onGesture, { passive: true });
-    window.addEventListener("click", onGesture, { passive: true });
-    window.addEventListener("keydown", onGesture, { passive: true });
-    window.addEventListener("touchstart", onGesture, { passive: true });
+
+    const onGesture = () => {
+      if (!musicOnRef.current) return;
+      if (isBgmPlaying()) {
+        detach();
+        return;
+      }
+      unlockAudio(true, getStartTrack(basePathRef.current));
+    };
+
+    const onPageShow = () => {
+      if (musicOnRef.current && !isBgmPlaying()) {
+        tryAutoplayBgm(getStartTrack(basePathRef.current));
+      }
+    };
+
+    const unsubAudio = subscribeAudioState(() => {
+      if (isBgmPlaying()) detach();
+    });
+
+    for (const ev of events) {
+      window.addEventListener(ev, onGesture, { capture: true, passive: true });
+    }
+    window.addEventListener("pageshow", onPageShow);
+
     return () => {
-      window.removeEventListener("pointerdown", onGesture);
-      window.removeEventListener("click", onGesture);
-      window.removeEventListener("keydown", onGesture);
-      window.removeEventListener("touchstart", onGesture);
+      detach();
+      unsubAudio();
+      window.removeEventListener("pageshow", onPageShow);
     };
   }, []);
 
