@@ -281,7 +281,7 @@ export function ProfilPage() {
       } else {
         await deleteAccountData();
         sfx("ui_click");
-        notify("info", "Data akun lokal telah dihapus dan sesi ditutup.");
+        notify("info", "Seluruh data akun, kelas, dan progres telah dihapus. Sesi ditutup.");
         setResetMode(null);
         go("/");
       }
@@ -702,7 +702,7 @@ export function ProfilPage() {
                     </>
                   ) : (
                     <>
-                      <strong>Tahap 1 dari 2:</strong> Seluruh data akun dan progres lokal pada perangkat ini akan dihapus permanen dan kamu akan keluar ke halaman pembuka.
+                      <strong>Tahap 1 dari 2:</strong> Seluruh data akun, pointer kelas terakhir, dan progres belajar (di perangkat maupun cloud) akan dihapus permanen, lalu kamu akan keluar ke halaman pembuka. Saat login ulang, kamu akan memulai dari langkah masuk kelas secara bersih.
                     </>
                   )}
                 </div>

@@ -82,6 +82,28 @@ export const PET_LABEL: Record<PetType, string> = { fox: "Rubah", bunny: "Kelinc
 
 export const materiDone = (d: UserData) => Object.values(d.progress.materi).filter((s) => s === "selesai").length;
 
+/**
+ * Mengecek apakah akun benar-benar memiliki progres belajar tersimpan
+ * (bukan state awal kosong dari createUser() dengan 0 materi & 0 XP).
+ */
+export function hasSavedLearningProgress(d: UserData): boolean {
+  if (d.stats.xp > 0) return true;
+  if (materiDone(d) > 0) return true;
+  if ((d.progress.cekRewarded?.length ?? 0) > 0) return true;
+  if (Object.values(d.progress.lab).some(Boolean)) return true;
+  if (Object.values(d.progress.kuis).some((k) => k.lulus || (k.best ?? 0) > 0)) return true;
+  if (Object.values(d.progress.game).some((g) => (g ?? 0) > 0)) return true;
+  if (
+    (d.progress.lastPos && Object.keys(d.progress.lastPos).length > 0) ||
+    (d.progress.lastBagian && Object.keys(d.progress.lastBagian).length > 0)
+  ) {
+    return true;
+  }
+  if ((d.badges?.length ?? 0) > 0) return true;
+  if ((d.pet.feedCount ?? 0) > 0 || (d.pet.playCount ?? 0) > 0 || (d.pet.items?.length ?? 0) > 0) return true;
+  return false;
+}
+
 export type MateriDisplayState = "terkunci" | "belum_mulai" | "sedang" | "selesai";
 
 /** Status materi tunggal yang konsisten di seluruh UI (beranda, daftar, peta, profil). */

@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import type { AccessStage, AccountDraft, AuthProfile, Character, PetType, Settings, Soal, UserData } from "./types";
 import {
   clearScopedProgress,
+  clearScopedProgressForUid,
   clearUser,
   getAccountByUid,
   getUnlinkedLegacyUser,
@@ -34,6 +35,7 @@ import { setCompanionPrefs } from "./petBus";
 import {
   claimClassAndAbsen,
   DEFAULT_PENGATURAN,
+  deleteStudentAccountDocs,
   fetchBankSoal,
   fetchCatatanSiswa,
   fetchKelasSettings,
@@ -163,6 +165,7 @@ interface Ctx {
   openClassResume: AccountDraft | null;
   resumeOpenClassSession: () => void;
   restartOpenClassSession: () => Promise<void>;
+  resetOpenClassToOnboarding: () => Promise<void>;
   dismissOpenClassResume: () => void;
   switchStudentClass: (kodeKelas: string, absen: number, kelasDoc: KelasDoc) => Promise<void>;
   resetActiveProgress: () => Promise<void>;
@@ -252,26 +255,33 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     try {
       const ptr = await loadUserClassPointer(authProfile.uid);
-      const kode = ptr?.kodeKelas || draft.kodeKelas;
+      if (!ptr) {
+        // Pointer kelas tidak ada di Firestore (akun baru atau baru saja dihapus):
+        // bersihkan sisa cache lokal scoped userId agar login ulang selalu bersih tanpa "Pilih Sesi Belajarmu" lama.
+        removeAccountByUid(authProfile.uid);
+        return { auth: authProfile, stage: "login" };
+      }
 
-      if (kode) {
-        const sDoc = await loadSiswaDoc(kode, authProfile.uid);
-        if (sDoc) {
-          const charPick: Character = ptr?.character || draft.character || "boy";
-          const petPick: PetType = ptr?.petType || draft.petType || "fox";
-          const petNick = ptr?.petName || draft.petName || defaultPetName(petPick);
+      const kode = ptr.kodeKelas;
+      const sDoc = await loadSiswaDoc(kode, authProfile.uid);
+      if (sDoc) {
+        const charPick: Character = ptr.character || draft.character || "boy";
+        const petPick: PetType = ptr.petType || draft.petType || "fox";
+        const petNick = ptr.petName || draft.petName || defaultPetName(petPick);
 
-          const base = createUser({
-            name: sDoc.nama,
-            character: charPick,
-            petType: petPick,
-            petName: petNick,
-            absen: sDoc.absen,
-            kodeKelas: kode,
-            uid: authProfile.uid,
-            lastLoginAt: authProfile.lastLoginAt,
-          });
-          const mergedUser: UserData = draft.userData
+        const base = createUser({
+          name: sDoc.nama,
+          character: charPick,
+          petType: petPick,
+          petName: petNick,
+          absen: sDoc.absen,
+          kodeKelas: kode,
+          uid: authProfile.uid,
+          lastLoginAt: authProfile.lastLoginAt,
+        });
+        const sameLocalClass = draft.userData?.profile.kodeKelas === kode;
+        const mergedUser: UserData =
+          sameLocalClass && draft.userData
             ? {
                 ...draft.userData,
                 profile: {
@@ -282,8 +292,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
                   uid: authProfile.uid,
                 },
                 stats: {
-                  xp: Math.max(draft.userData.stats.xp, sDoc.xp),
-                  coins: Math.max(draft.userData.stats.coins, sDoc.koin),
+                  xp: sDoc.xp,
+                  coins: sDoc.koin,
                 },
                 progress: sDoc.progres || draft.userData.progress,
               }
@@ -292,41 +302,46 @@ export function AppProvider({ children }: { children: ReactNode }) {
                 stats: { xp: sDoc.xp, coins: sDoc.koin },
                 progress: sDoc.progres || base.progress,
               };
-          mergedUser.badges = computeBadges(mergedUser);
+        mergedUser.badges = computeBadges(mergedUser);
+        draft = {
+          auth: authProfile,
+          stage: "siap",
+          kodeKelas: kode,
+          absen: sDoc.absen,
+          character: mergedUser.profile.character,
+          petType: mergedUser.pet.type,
+          petName: mergedUser.pet.name,
+          userData: mergedUser,
+        };
+        if (sDoc.percobaanTambahan) setPercobaanTambahan(sDoc.percobaanTambahan);
+      } else if (kode === OPEN_CLASS_CODE) {
+        // Kelas Terbuka (KMA-E5UV): gunakan progres lokal scoped userId + KMA-E5UV jika benar-benar masih ada
+        const scopedOpen =
+          loadScopedProgress(authProfile.uid, OPEN_CLASS_CODE) ??
+          (draft.kodeKelas === OPEN_CLASS_CODE ? draft.userData : undefined);
+        if (scopedOpen) {
+          const hydrated = applyDecay(scopedOpen);
+          hydrated.badges = computeBadges(hydrated);
           draft = {
             auth: authProfile,
             stage: "siap",
-            kodeKelas: kode,
-            absen: sDoc.absen,
-            character: mergedUser.profile.character,
-            petType: mergedUser.pet.type,
-            petName: mergedUser.pet.name,
-            userData: mergedUser,
+            kodeKelas: OPEN_CLASS_CODE,
+            absen: hydrated.profile.absen ?? ptr.absen ?? draft.absen ?? 1,
+            character: hydrated.profile.character,
+            petType: hydrated.pet.type,
+            petName: hydrated.pet.name,
+            userData: hydrated,
           };
-          if (sDoc.percobaanTambahan) setPercobaanTambahan(sDoc.percobaanTambahan);
-        } else if (kode === OPEN_CLASS_CODE) {
-          // Kelas Terbuka (KMA-E5UV): pertahankan progres lokal scoped userId + KMA-E5UV meski belum ada doc Firestore
-          const scopedOpen = loadScopedProgress(authProfile.uid, OPEN_CLASS_CODE) ?? draft.userData;
-          if (scopedOpen) {
-            const hydrated = applyDecay(scopedOpen);
-            hydrated.badges = computeBadges(hydrated);
-            draft = {
-              auth: authProfile,
-              stage: "siap",
-              kodeKelas: OPEN_CLASS_CODE,
-              absen: hydrated.profile.absen ?? draft.absen ?? 1,
-              character: hydrated.profile.character,
-              petType: hydrated.pet.type,
-              petName: hydrated.pet.name,
-              userData: hydrated,
-            };
-          } else {
-            draft = { auth: authProfile, stage: "login" };
-          }
         } else {
-          // Dokumen siswa di kelas guru tidak ditemukan (misal di-reset oleh guru) -> ulangi onboarding kelas
+          // Tidak ada progres tersimpan di cloud maupun cache lokal -> bersihkan pointer menggantung & mulai bersih
+          void deleteStudentAccountDocs(authProfile.uid, OPEN_CLASS_CODE, ptr.absen).catch(() => {});
+          removeAccountByUid(authProfile.uid);
           draft = { auth: authProfile, stage: "login" };
         }
+      } else {
+        // Dokumen siswa di kelas guru tidak ditemukan (misal di-reset oleh guru) -> ulangi onboarding kelas secara bersih
+        clearScopedProgressForUid(authProfile.uid);
+        draft = { auth: authProfile, stage: "login" };
       }
     } catch {
       // Cache offline / Firestore gagal -> pakai salinan lokal scoped per UID
@@ -928,6 +943,35 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const dismissOpenClassResume = useCallback(() => {
     openClassResumeRef.current = null;
     setOpenClassResume(null);
+    const curAcc = accountRef.current;
+    if (curAcc && curAcc.stage !== "siap") {
+      const cleanDraft: AccountDraft = {
+        auth: curAcc.auth,
+        stage: "login",
+      };
+      accountRef.current = cleanDraft;
+      setAccount(cleanDraft);
+    }
+  }, []);
+
+  const resetOpenClassToOnboarding = useCallback(async () => {
+    const saved = openClassResumeRef.current;
+    const curAcc = saved ?? accountRef.current;
+    if (!curAcc) return;
+    const uid = curAcc.auth.uid;
+    const absen = curAcc.userData?.profile.absen ?? curAcc.absen;
+    markOpenClassConfirmed(null);
+    openClassResumeRef.current = null;
+    setOpenClassResume(null);
+    await deleteStudentAccountDocs(uid, OPEN_CLASS_CODE, absen).catch(() => {});
+    removeAccountByUid(uid);
+    const cleanDraft: AccountDraft = {
+      auth: curAcc.auth,
+      stage: "login",
+    };
+    accountRef.current = cleanDraft;
+    dataRef.current = null;
+    setAccount(cleanDraft);
   }, []);
 
   const switchStudentClass = useCallback(
@@ -970,11 +1014,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const deleteAccountData = useCallback(async () => {
     const curAcc = accountRef.current;
-    if (curAcc) {
-      removeAccountByUid(curAcc.auth.uid);
+    const curData = dataRef.current;
+    const uid = curAcc?.auth.uid || curData?.profile.uid;
+    const kodeKelas = curData?.profile.kodeKelas || curAcc?.kodeKelas;
+    const absen = curData?.profile.absen ?? curAcc?.absen;
+
+    // Bersihkan dokumen pointer kelas (`users/{uid}`), absen, dan progres siswa di Firestore SEBELUM logout
+    if (uid) {
+      await deleteStudentAccountDocs(uid, kodeKelas, absen).catch(() => {});
+      removeAccountByUid(uid);
     } else {
       clearUser();
     }
+    try {
+      localStorage.removeItem(DAILY_KEY);
+    } catch {
+      // abaikan
+    }
+    markOpenClassConfirmed(null);
     await logoutFirebase().catch(() => {});
     clearSessionState();
   }, [clearSessionState]);
@@ -1053,6 +1110,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     openClassResume,
     resumeOpenClassSession,
     restartOpenClassSession,
+    resetOpenClassToOnboarding,
     dismissOpenClassResume,
     switchStudentClass,
     resetActiveProgress,

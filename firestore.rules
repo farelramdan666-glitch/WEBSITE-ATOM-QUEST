@@ -112,7 +112,7 @@ service cloud.firestore {
           && exists(/databases/$(database)/documents/kelas/$(kodeKelas))
           && kelasDoc(kodeKelas).data.get('arsip', false) == false;
         allow update: if (hasVerifiedEmail() && request.auth.uid == uid) || isOwnerOfKelas(kodeKelas);
-        allow delete: if isOwnerOfKelas(kodeKelas);
+        allow delete: if (hasVerifiedEmail() && request.auth.uid == uid) || isOwnerOfKelas(kodeKelas);
 
         // Riwayat percobaan kuis: siswa membaca & menambah miliknya; tidak boleh mengubah/menghapus
         match /percobaan/{id} {

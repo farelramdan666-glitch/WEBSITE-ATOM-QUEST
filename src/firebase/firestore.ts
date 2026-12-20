@@ -62,6 +62,7 @@ export interface SiswaDoc {
   progres: UserData["progress"];
   terakhirAktif: number;
   percobaanTambahan?: Record<string, number>;
+  deleted?: boolean;
 }
 
 export interface UserPointerDoc {
@@ -221,7 +222,9 @@ export async function loadSiswaDoc(kodeKelas: string, uid: string): Promise<Sisw
   const firestore = requireDb();
   const snap = await getDoc(doc(firestore, "kelas", kodeKelas, "siswa", uid));
   if (!snap.exists()) return null;
-  return { uid, ...(snap.data() as Omit<SiswaDoc, "uid">) };
+  const raw = snap.data() as Omit<SiswaDoc, "uid">;
+  if (raw.deleted === true) return null;
+  return { uid, ...raw };
 }
 
 export async function claimClassAndAbsen(
@@ -278,6 +281,7 @@ export async function saveSiswaDoc(kodeKelas: string, uid: string, absen: number
     koin: d.stats.coins,
     progres: d.progress,
     terakhirAktif: Date.now(),
+    deleted: false,
   };
   await Promise.all([
     setDoc(doc(firestore, "kelas", kodeKelas, "siswa", uid), payload, { merge: true }),
@@ -302,6 +306,73 @@ export async function loadUserClassPointer(uid: string): Promise<UserPointerDoc 
   if (!snap.exists()) return null;
   const data = snap.data() as UserPointerDoc;
   return data.kodeKelas ? data : null;
+}
+
+/**
+ * Bersihkan pointer kelas terakhir (`users/{uid}`), klaim absen, dan dokumen progres siswa
+ * (`kelas/{kodeKelas}/siswa/{uid}` termasuk `KMA-E5UV`) saat akun/data dihapus agar login ulang
+ * memulai alur masuk kelas secara bersih tanpa sisa state lama.
+ */
+export async function deleteStudentAccountDocs(
+  uid: string,
+  kodeKelas?: string,
+  absen?: number
+): Promise<void> {
+  if (!isFirebaseConfigured || !db || !uid) return;
+  const firestore = db;
+  const userRef = doc(firestore, "users", uid);
+
+  let ptr: UserPointerDoc | null = null;
+  try {
+    ptr = await loadUserClassPointer(uid);
+  } catch {
+    // Tetap lanjut bersihkan target yang diketahui secara lokal
+  }
+
+  const classMap = new Map<string, number | undefined>();
+  const addTarget = (k?: string, a?: number) => {
+    const clean = (k || "").trim().toUpperCase();
+    if (!clean) return;
+    if (!classMap.has(clean) || (typeof a === "number" && classMap.get(clean) === undefined)) {
+      classMap.set(clean, typeof a === "number" ? a : undefined);
+    }
+  };
+  addTarget(kodeKelas, absen);
+  addTarget(ptr?.kodeKelas, ptr?.absen);
+  addTarget("KMA-E5UV", ptr?.kodeKelas === "KMA-E5UV" ? ptr.absen : kodeKelas === "KMA-E5UV" ? absen : undefined);
+
+  const tasks: Promise<unknown>[] = [
+    deleteDoc(userRef).catch(() =>
+      setDoc(userRef, { kodeKelas: "", updatedAt: Date.now() }, { merge: false }).catch(() => {})
+    ),
+  ];
+
+  for (const [k, a] of classMap.entries()) {
+    const siswaRef = doc(firestore, "kelas", k, "siswa", uid);
+    tasks.push(
+      deleteDoc(siswaRef).catch(async () => {
+        // Fallback jika aturan delete lama masih aktif: tandai deleted: true agar tidak pernah di-hydrate ulang
+        try {
+          const snap = await getDoc(siswaRef);
+          if (snap.exists()) {
+            await updateDoc(siswaRef, {
+              deleted: true,
+              xp: 0,
+              koin: 0,
+              terakhirAktif: Date.now(),
+            });
+          }
+        } catch {
+          // Abaikan jika dokumen memang tidak ada / tidak bisa diakses
+        }
+      })
+    );
+    if (typeof a === "number") {
+      tasks.push(deleteDoc(doc(firestore, "kelas", k, "absenTerpakai", String(a))).catch(() => {}));
+    }
+  }
+
+  await Promise.all(tasks);
 }
 
 export async function recordPercobaan(
@@ -392,6 +463,7 @@ export async function fetchSiswaByKelas(kodeKelas: string): Promise<SiswaDoc[]> 
   const snaps = await getDocs(collection(firestore, "kelas", kodeKelas, "siswa"));
   return snaps.docs
     .map((s) => ({ uid: s.id, ...(s.data() as Omit<SiswaDoc, "uid">) }))
+    .filter((s) => s.deleted !== true)
     .sort((a, b) => a.absen - b.absen);
 }
 

@@ -27,7 +27,7 @@ import { OPEN_CLASS_CODE, verifyClassCode } from "../firebase/auth";
 import type { KelasDoc } from "../firebase/firestore";
 import { MATERI } from "../data/materi";
 import { TUJUAN } from "../data/tujuan";
-import { PET_LABEL, cleanName, defaultPetName, levelFromXp, materiDone } from "../core/gamification";
+import { PET_LABEL, cleanName, defaultPetName, hasSavedLearningProgress, levelFromXp, materiDone } from "../core/gamification";
 
 function toTitleCase(raw: string): string {
   return raw
@@ -582,6 +582,7 @@ export function KelasCodePage() {
     openClassResume,
     resumeOpenClassSession,
     restartOpenClassSession,
+    resetOpenClassToOnboarding,
     dismissOpenClassResume,
     completeClassStep,
     linkLegacyProgress,
@@ -592,7 +593,7 @@ export function KelasCodePage() {
 
   const [kodeInput, setKodeInput] = useState(account?.kodeKelas && account.kodeKelas !== OPEN_CLASS_CODE ? account.kodeKelas : "");
   const [verifiedKelas, setVerifiedKelas] = useState<KelasDoc | null>(null);
-  const [absenInput, setAbsenInput] = useState(account?.absen ? String(account.absen) : "");
+  const [absenInput, setAbsenInput] = useState(account?.absen && !openClassResume ? String(account.absen) : "");
   const [errKode, setErrKode] = useState("");
   const [errAbsen, setErrAbsen] = useState("");
   const [busyVerify, setBusyVerify] = useState(false);
@@ -605,6 +606,24 @@ export function KelasCodePage() {
   const [lockUntil, setLockUntil] = useState(0);
   const [secLeft, setSecLeft] = useState(0);
   const [showOpenClass, setShowOpenClass] = useState(false);
+
+  const hasOpenResume = Boolean(openClassResume && openClassResume.userData);
+  const openHasProgress = openClassResume?.userData ? hasSavedLearningProgress(openClassResume.userData) : false;
+
+  // Reset state form secara bersih bila akun berganti atau berpindah antara kartu pilih sesi & form kode kelas
+  useEffect(() => {
+    openNavLockRef.current = false;
+    setBusyOpenAction(false);
+    setConfirmRestartOpen(false);
+    setVerifiedKelas(null);
+    setErrKode("");
+    setErrAbsen("");
+    setShowOpenClass(false);
+    if (!hasOpenResume) {
+      setKodeInput(account?.kodeKelas && account.kodeKelas !== OPEN_CLASS_CODE ? account.kodeKelas : "");
+      setAbsenInput(account?.kodeKelas && account.kodeKelas !== OPEN_CLASS_CODE && account.absen ? String(account.absen) : "");
+    }
+  }, [account?.auth.uid, account?.kodeKelas, account?.absen, hasOpenResume]);
 
   useEffect(() => {
     if (!lockUntil) return;
@@ -725,14 +744,21 @@ export function KelasCodePage() {
               <div>
                 <span className="inline-flex items-center rounded-full border border-[var(--min-border)] bg-[var(--min-surface-alt)] px-3 py-0.5 font-display text-xs font-bold text-[var(--min-link)]">
                   Kelas Terbuka · {OPEN_CLASS_CODE}
+                  {!openHasProgress ? " · Belum Ada Progres" : ""}
                 </span>
                 <h1 className="mt-2 font-display text-2xl font-bold text-[var(--min-text)] sm:text-3xl">
                   Pilih Sesi Belajarmu
                 </h1>
-                <p className="mt-1 text-sm font-semibold text-[var(--min-muted)]">
-                  Progres sesi terbukamu masih tersimpan aman ({materiDone(openClassResume.userData)}/6 materi selesai · Level{" "}
-                  {levelFromXp(openClassResume.userData.stats.xp)} · {openClassResume.userData.stats.xp} XP).
-                </p>
+                {openHasProgress ? (
+                  <p className="mt-1 text-sm font-semibold text-[var(--min-muted)]">
+                    Progres sesi terbukamu masih tersimpan aman ({materiDone(openClassResume.userData)}/6 materi selesai · Level{" "}
+                    {levelFromXp(openClassResume.userData.stats.xp)} · {openClassResume.userData.stats.xp} XP).
+                  </p>
+                ) : (
+                  <p className="mt-1 text-sm font-semibold text-[var(--min-muted)]">
+                    Belum ada progres belajar tersimpan di sesi terbukamu (0/6 materi · 0 XP). Kamu bisa langsung masuk kelas terbuka, mengulang pilihan awal, atau memasukkan kode kelas guru.
+                  </p>
+                )}
               </div>
 
               <div className="space-y-3">
@@ -745,68 +771,91 @@ export function KelasCodePage() {
                     setBusyOpenAction(true);
                     sfx("login_success");
                     resumeOpenClassSession();
-                    notify("ok", "Melanjutkan Sesi Terbuka.");
+                    notify("ok", openHasProgress ? "Melanjutkan Sesi Terbuka." : "Masuk ke Kelas Terbuka.");
                     go("/home");
                   }}
                   className="min-btn min-btn-primary !min-h-[52px] w-full !justify-between !px-5 !text-base"
                 >
-                  <span>{busyOpenAction ? "Membuka..." : "Lanjutkan Sesi Terbuka"}</span>
+                  <span>
+                    {busyOpenAction ? "Membuka..." : openHasProgress ? "Lanjutkan Sesi Terbuka" : "Masuk ke Kelas Terbuka"}
+                  </span>
                   <ArrowRight className="size-5" aria-hidden />
                 </button>
 
-                {!confirmRestartOpen ? (
+                {openHasProgress ? (
+                  !confirmRestartOpen ? (
+                    <button
+                      type="button"
+                      disabled={busyOpenAction}
+                      onClick={() => {
+                        sfx("ui_click");
+                        setConfirmRestartOpen(true);
+                      }}
+                      className="min-btn min-btn-secondary !min-h-[48px] w-full !justify-center !text-sm sm:!text-base"
+                    >
+                      Mulai Ulang Sesi Terbuka
+                    </button>
+                  ) : (
+                    <div className="animate-pop space-y-2.5 rounded-2xl border border-amber-300/70 bg-[var(--bg-warn-soft)] p-4 text-left">
+                      <p className="font-display text-sm font-bold text-[var(--text-warn-soft)]">
+                        Reset progres di Kelas Terbuka ({OPEN_CLASS_CODE})?
+                      </p>
+                      <p className="text-xs font-semibold text-[var(--text-warn-soft)]/90">
+                        Progres materi, kuis, lab, game, XP, dan koin pada sesi terbuka akan dikembalikan ke awal. Akun Google tidak dihapus.
+                      </p>
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        <button
+                          type="button"
+                          disabled={busyOpenAction}
+                          onClick={async () => {
+                            if (busyOpenAction) return;
+                            setBusyOpenAction(true);
+                            sfx("ui_click");
+                            try {
+                              await restartOpenClassSession();
+                              notify("ok", "Sesi Terbuka dimulai ulang dari awal.");
+                              go("/home");
+                            } finally {
+                              setBusyOpenAction(false);
+                            }
+                          }}
+                          className="min-btn min-btn-gold !min-h-[40px] !px-4 !text-xs sm:!text-sm"
+                        >
+                          {busyOpenAction ? "Mereset..." : "Ya, Mulai Ulang"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busyOpenAction}
+                          onClick={() => {
+                            sfx("ui_click");
+                            setConfirmRestartOpen(false);
+                          }}
+                          className="min-btn min-btn-secondary !min-h-[40px] !px-4 !text-xs sm:!text-sm"
+                        >
+                          Batal
+                        </button>
+                      </div>
+                    </div>
+                  )
+                ) : (
                   <button
                     type="button"
                     disabled={busyOpenAction}
-                    onClick={() => {
+                    onClick={async () => {
+                      if (busyOpenAction) return;
+                      setBusyOpenAction(true);
                       sfx("ui_click");
-                      setConfirmRestartOpen(true);
+                      try {
+                        await resetOpenClassToOnboarding();
+                        notify("info", "Sesi terbuka dibersihkan. Silakan pilih kelas dari awal.");
+                      } finally {
+                        setBusyOpenAction(false);
+                      }
                     }}
                     className="min-btn min-btn-secondary !min-h-[48px] w-full !justify-center !text-sm sm:!text-base"
                   >
-                    Mulai Ulang Sesi Terbuka
+                    {busyOpenAction ? "Membersihkan..." : "Mulai Bersih dari Awal"}
                   </button>
-                ) : (
-                  <div className="animate-pop space-y-2.5 rounded-2xl border border-amber-300/70 bg-[var(--bg-warn-soft)] p-4 text-left">
-                    <p className="font-display text-sm font-bold text-[var(--text-warn-soft)]">
-                      Reset progres di Kelas Terbuka ({OPEN_CLASS_CODE})?
-                    </p>
-                    <p className="text-xs font-semibold text-[var(--text-warn-soft)]/90">
-                      Progres materi, kuis, lab, game, XP, dan koin pada sesi terbuka akan dikembalikan ke awal. Akun Google tidak dihapus.
-                    </p>
-                    <div className="flex flex-wrap gap-2 pt-1">
-                      <button
-                        type="button"
-                        disabled={busyOpenAction}
-                        onClick={async () => {
-                          if (busyOpenAction) return;
-                          setBusyOpenAction(true);
-                          sfx("ui_click");
-                          try {
-                            await restartOpenClassSession();
-                            notify("ok", "Sesi Terbuka dimulai ulang dari awal.");
-                            go("/home");
-                          } finally {
-                            setBusyOpenAction(false);
-                          }
-                        }}
-                        className="min-btn min-btn-gold !min-h-[40px] !px-4 !text-xs sm:!text-sm"
-                      >
-                        {busyOpenAction ? "Mereset..." : "Ya, Mulai Ulang"}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busyOpenAction}
-                        onClick={() => {
-                          sfx("ui_click");
-                          setConfirmRestartOpen(false);
-                        }}
-                        className="min-btn min-btn-secondary !min-h-[40px] !px-4 !text-xs sm:!text-sm"
-                      >
-                        Batal
-                      </button>
-                    </div>
-                  </div>
                 )}
 
                 <button
@@ -815,7 +864,11 @@ export function KelasCodePage() {
                   onClick={() => {
                     sfx("nav_switch");
                     setConfirmRestartOpen(false);
+                    setVerifiedKelas(null);
                     setKodeInput("");
+                    setAbsenInput("");
+                    setErrKode("");
+                    setErrAbsen("");
                     dismissOpenClassResume();
                   }}
                   className="min-btn min-btn-ghost !min-h-[44px] w-full !justify-center !text-sm"
