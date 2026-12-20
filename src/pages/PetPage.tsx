@@ -139,7 +139,7 @@ export function PetPage() {
           />
           <div className="pet-stage-overlay" aria-hidden />
 
-          <div className="pet-stage-content grid items-center gap-5 p-4 sm:p-6 lg:min-h-[500px] lg:grid-cols-[minmax(0,255px)_minmax(0,1fr)_minmax(0,265px)] lg:gap-6">
+          <div className="pet-stage-content grid items-center gap-5 p-4 sm:p-6 lg:min-h-[500px] lg:grid-cols-[minmax(0,275px)_minmax(0,1fr)_minmax(0,285px)] lg:gap-6">
             {/* KIRI: Aksi cepat + Inventori + 3 Makanan */}
             <section aria-label="Aksi pet" className="pet-glass-panel order-3 space-y-4 p-4 sm:p-5 lg:order-1">
               <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-1">

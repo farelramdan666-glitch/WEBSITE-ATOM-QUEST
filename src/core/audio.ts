@@ -275,12 +275,19 @@ const BGM_SWITCH_DEBOUNCE_MS = 120;
 
 let musicOn = true;
 let userUnlocked = false;
+let bgmRouteAllowed = false;
 let currentTrack: BgmTrack = "main";
+let activeTrack: BgmTrack | null = null;
 let activeDeck: HTMLAudioElement | null = null;
 let fadingDeck: HTMLAudioElement | null = null;
 let fadeRaf: number | null = null;
 let switchDebounceTimer: number | null = null;
 let fadeSeq = 0;
+
+export function setBgmRouteAllowed(allowed: boolean) {
+  bgmRouteAllowed = allowed;
+  if (!allowed) stopBgm();
+}
 
 function stopDeck(deck: HTMLAudioElement | null) {
   if (!deck) return;
@@ -320,33 +327,36 @@ function createDeck(track: BgmTrack): HTMLAudioElement {
 }
 
 function crossfadeTo(track: BgmTrack, durationMs = BGM_CROSSFADE_MS) {
-  if (!musicOn || !userUnlocked || document.hidden) return;
+  if (!musicOn || !userUnlocked || !bgmRouteAllowed || document.hidden) return;
+  // Cegah pembuatan ulang Audio ganda saat track yang sama sudah berjalan atau sedang buffering
+  if (activeDeck && activeTrack === track) {
+    if (!activeDeck.paused) activeDeck.volume = BGM_VOLUME;
+    return;
+  }
+
   const seq = ++fadeSeq;
 
   // Hentikan deck fade lama bila ada pergantian cepat (cegah overlap ganda)
   clearFade();
 
   const outgoing = activeDeck;
-  // Jika deck aktif sudah memutar track yang sama dan sedang berjalan, cukup pastikan volumenya penuh
-  if (outgoing && outgoing.src.endsWith(BGM_FILES[track]) && !outgoing.paused) {
-    outgoing.volume = BGM_VOLUME;
-    return;
-  }
-
   const incoming = createDeck(track);
   fadingDeck = outgoing;
   activeDeck = incoming;
+  activeTrack = track;
 
   const startVolOut = outgoing ? outgoing.volume : 0;
 
   void incoming
     .play()
     .then(() => {
-      if (seq !== fadeSeq || !musicOn || document.hidden) {
+      if (seq !== fadeSeq || !musicOn || !bgmRouteAllowed || document.hidden) {
         stopDeck(incoming);
         if (seq === fadeSeq) {
           stopDeck(outgoing);
           fadingDeck = null;
+          activeDeck = null;
+          activeTrack = null;
         }
         return;
       }
@@ -360,11 +370,13 @@ function crossfadeTo(track: BgmTrack, durationMs = BGM_CROSSFADE_MS) {
       const startTime = performance.now();
       const step = (now: number) => {
         if (seq !== fadeSeq) return;
-        if (!musicOn || document.hidden) {
+        if (!musicOn || !bgmRouteAllowed || document.hidden) {
           fadeRaf = null;
           stopDeck(outgoing);
           stopDeck(incoming);
           fadingDeck = null;
+          activeDeck = null;
+          activeTrack = null;
           return;
         }
         const t = Math.min(1, (now - startTime) / durationMs);
@@ -390,6 +402,7 @@ function crossfadeTo(track: BgmTrack, durationMs = BGM_CROSSFADE_MS) {
       if (seq === fadeSeq) {
         stopDeck(incoming);
         activeDeck = outgoing;
+        activeTrack = outgoing ? currentTrack : null;
         fadingDeck = null;
         userUnlocked = false;
       }
@@ -400,8 +413,8 @@ export function unlockAudio(playNow = true, track?: BgmTrack) {
   userUnlocked = true;
   ensureContext();
   if (track) currentTrack = track;
-  if (!playNow || !musicOn || document.hidden) return;
-  if (activeDeck && activeDeck.src.endsWith(BGM_FILES[currentTrack]) && !activeDeck.paused) return;
+  if (!playNow || !musicOn || !bgmRouteAllowed || document.hidden) return;
+  if (activeDeck && activeTrack === currentTrack && !activeDeck.paused) return;
   crossfadeTo(currentTrack, activeDeck ? BGM_CROSSFADE_MS : 750);
 }
 
@@ -409,20 +422,16 @@ export function startBgm(track?: BgmTrack) {
   clearSwitchDebounce();
   if (track) currentTrack = track;
   userUnlocked = true;
-  if (!musicOn || document.hidden) return;
+  if (!musicOn || !bgmRouteAllowed || document.hidden) return;
 
-  if (activeDeck) {
-    const expectedSrc = BGM_FILES[currentTrack];
-    const sameTrack = activeDeck.src.endsWith(expectedSrc);
-    if (sameTrack) {
-      if (activeDeck.paused) {
-        activeDeck.volume = BGM_VOLUME;
-        void activeDeck.play().catch(() => {
-          userUnlocked = false;
-        });
-      }
-      return;
+  if (activeDeck && activeTrack === currentTrack) {
+    if (activeDeck.paused) {
+      activeDeck.volume = BGM_VOLUME;
+      void activeDeck.play().catch(() => {
+        userUnlocked = false;
+      });
     }
+    return;
   }
   crossfadeTo(currentTrack, activeDeck ? BGM_CROSSFADE_MS : 750);
 }
@@ -433,6 +442,7 @@ export function stopBgm() {
   clearFade();
   stopDeck(activeDeck);
   activeDeck = null;
+  activeTrack = null;
 }
 
 /**
@@ -440,15 +450,15 @@ export function stopBgm() {
  * tidak memicu race condition atau double-play.
  */
 export function setBgmTrack(track: BgmTrack) {
-  if (currentTrack === track && activeDeck && activeDeck.src.endsWith(BGM_FILES[track]) && !activeDeck.paused) {
+  if (currentTrack === track && activeDeck && activeTrack === track && !activeDeck.paused) {
     return;
   }
   currentTrack = track;
   clearSwitchDebounce();
-  if (!musicOn || !userUnlocked || document.hidden) return;
+  if (!musicOn || !userUnlocked || !bgmRouteAllowed || document.hidden) return;
   switchDebounceTimer = window.setTimeout(() => {
     switchDebounceTimer = null;
-    if (!musicOn || !userUnlocked || document.hidden) return;
+    if (!musicOn || !userUnlocked || !bgmRouteAllowed || document.hidden) return;
     crossfadeTo(currentTrack, BGM_CROSSFADE_MS);
   }, BGM_SWITCH_DEBOUNCE_MS);
 }
@@ -481,7 +491,7 @@ export function configureAudio(opts: { music: boolean; sfx: boolean }) {
   }
   if (!musicOn) {
     stopBgm();
-  } else if (!wasMusic && userUnlocked) {
+  } else if (!wasMusic && userUnlocked && bgmRouteAllowed) {
     startBgm(currentTrack);
   }
 }
@@ -493,7 +503,7 @@ if (typeof document !== "undefined") {
       fadeSeq++;
       clearFade();
       if (activeDeck && !activeDeck.paused) activeDeck.pause();
-    } else if (musicOn && userUnlocked) {
+    } else if (musicOn && userUnlocked && bgmRouteAllowed) {
       if (activeDeck) {
         activeDeck.volume = BGM_VOLUME;
         void activeDeck.play().catch(() => {});

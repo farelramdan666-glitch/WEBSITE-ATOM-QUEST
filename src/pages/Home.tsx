@@ -223,22 +223,22 @@ export function HomePage() {
         Beranda Atom Quest
       </h1>
 
-      {/* 1. HERO BERANDA */}
-      <section aria-label="Ringkasan petualangan" className="hero-card grid min-h-[275px] items-center lg:min-h-[300px] lg:grid-cols-[1.12fr_0.95fr]">
-        <div className="relative z-10 px-5 pt-5 pb-3 min-[720px]:px-8 min-[720px]:py-6">
+      {/* 1. HERO BERANDA — proporsi 2 kolom seimbang, grup karakter+pet di tengah-kanan (~65–72% lebar banner) */}
+      <section aria-label="Ringkasan petualangan" className="hero-card grid min-h-[285px] items-center lg:min-h-[320px] lg:grid-cols-[1.08fr_0.92fr] lg:gap-4 xl:gap-6">
+        <div className="relative z-10 min-w-0 px-5 pt-5 pb-3 min-[720px]:px-8 min-[720px]:py-6 xl:pl-10">
           <span className="mb-3 inline-block rounded-full border-[1.5px] border-[var(--min-border-strong)] bg-[var(--min-surface)] px-3.5 py-1 font-display text-xs font-bold tracking-wide text-[var(--min-link)] shadow-xs">
             {gamifikasiOn ? (stage === 0 ? "Petmu Menunggu" : "Lanjutkan Petualangan") : "Struktur Atom · Kelas X"}
           </span>
 
-          <h2 className="font-display text-[28px] leading-[1.12] font-bold text-[var(--text-main)] sm:text-[36px] lg:text-[40px]">
+          <h2 className="font-display text-[26px] leading-[1.12] font-bold text-[var(--text-main)] sm:text-[34px] lg:text-[38px]">
             Hei, {friendlyName}!<br />
             {gamifikasiOn && stage === 0 ? "Ada telur untukmu!" : "Siap jelajahi atom?"}
           </h2>
 
-          <p className="mt-2.5 max-w-[460px] text-[15px] font-semibold text-[var(--text-muted)] sm:text-base">{heroSubtitle}</p>
+          <p className="mt-2.5 max-w-[520px] text-sm font-semibold text-[var(--text-muted)] sm:text-base">{heroSubtitle}</p>
 
           {(catatanGuru || kelasConfig.pengumuman) && (
-            <div className="mt-2.5 max-w-[460px] rounded-2xl border border-[var(--min-border)] bg-[var(--surface)]/92 px-3.5 py-2 text-sm font-semibold text-[var(--text-main)]">
+            <div className="mt-2.5 max-w-[520px] rounded-2xl border border-[var(--min-border)] bg-[var(--surface)]/92 px-3.5 py-2 text-sm font-semibold text-[var(--text-main)]">
               {catatanGuru && <p className="m-0">💬 Guru: {catatanGuru}</p>}
               {kelasConfig.pengumuman && <p className="m-0">📢 {kelasConfig.pengumuman}</p>}
             </div>
@@ -271,28 +271,39 @@ export function HomePage() {
           </div>
         </div>
 
-        {/* Karakter & Pet / Telur + SATU Bubble Dialog Interaktif */}
-        <div className="relative z-10 flex min-h-[250px] items-end justify-center px-4 pb-4 pt-14 sm:min-h-[276px] sm:pb-5 sm:pt-16 lg:min-h-[304px] lg:pb-5">
-          <button
-            type="button"
-            key={activeDialog}
-            onClick={handleCharacterInteract}
-            aria-label="Klik untuk ganti ucapan karakter"
-            className="animate-pop absolute inset-x-3 top-3 z-20 mx-auto max-w-[260px] cursor-pointer rounded-2xl border-[1.5px] border-[var(--min-border-strong)] bg-[var(--bubble-fill)] px-3.5 py-2 text-center font-display text-xs font-bold leading-snug text-[var(--min-text)] shadow-[var(--min-shadow)] transition-transform hover:scale-[1.02] active:scale-95 sm:left-auto sm:right-5 sm:top-4 sm:mx-0 sm:max-w-[270px] sm:text-sm"
-          >
-            {activeDialog}
-            {heroSpeech?.delta && (
-              <span className="ml-1 inline-block rounded-full bg-[var(--min-gold)] px-1.5 py-0.5 text-[10px] font-extrabold text-[var(--min-gold-text)]">
-                {heroSpeech.delta}
-              </span>
-            )}
-          </button>
-
+        {/* Karakter & Pet / Telur di posisi tengah-kanan (~65–72% dari kiri banner) + SATU bubble dialog sejajar */}
+        <div className="relative z-10 flex min-h-[260px] items-end justify-center px-4 pb-4 pt-16 sm:min-h-[285px] sm:pb-5 lg:min-h-[320px] lg:justify-start lg:pl-8 lg:pr-6 lg:pb-5 xl:pl-14">
           <div className="relative z-10 flex items-end justify-center pb-1">
+            {/* Satu bubble dialog karakter menempel proporsional tepat di atas kelompok karakter */}
+            <button
+              type="button"
+              key={activeDialog}
+              onClick={handleCharacterInteract}
+              aria-label="Klik untuk ganti ucapan karakter"
+              className="animate-pop absolute -top-13 left-1/2 z-20 w-[min(86vw,290px)] -translate-x-1/2 cursor-pointer rounded-2xl border-[1.5px] border-[var(--min-border-strong)] bg-[var(--bubble-fill)] px-3.5 py-2 text-center font-display text-xs font-bold leading-snug text-[var(--min-text)] shadow-[var(--min-shadow)] transition-transform hover:scale-[1.02] active:scale-95 sm:-top-14 sm:w-[295px] sm:text-sm"
+            >
+              {activeDialog}
+              {heroSpeech?.delta && (
+                <span className="ml-1 inline-block rounded-full bg-[var(--min-gold)] px-1.5 py-0.5 text-[10px] font-extrabold text-[var(--min-gold-text)]">
+                  {heroSpeech.delta}
+                </span>
+              )}
+            </button>
+
+            {/* Floor contact shadow lembut menyatu di bawah kaki karakter & pet */}
+            <span
+              aria-hidden
+              className="pointer-events-none absolute -bottom-0.5 inset-x-1 z-0 h-4 rounded-full blur-[5px]"
+              style={{
+                background:
+                  "radial-gradient(ellipse at center, rgba(9, 32, 109, 0.28) 0%, rgba(9, 32, 109, 0.1) 55%, transparent 100%)",
+              }}
+            />
+
             <div
               onClick={handleCharacterInteract}
               className={cn(
-                "relative z-10 h-[176px] w-[124px] shrink-0 translate-y-[5px] cursor-pointer sm:h-[234px] sm:w-[164px] lg:h-[262px] lg:w-[184px]",
+                "relative z-10 h-[176px] w-[124px] shrink-0 translate-y-[5px] cursor-pointer sm:h-[234px] sm:w-[164px] lg:h-[262px] lg:w-[184px] xl:h-[280px] xl:w-[198px]",
                 charReact && "animate-hop"
               )}
             >
@@ -497,7 +508,7 @@ export function HomePage() {
                       <span
                         title={m.judul}
                         className={cn(
-                          "line-clamp-2 min-h-[2.4rem] max-w-[104px] text-[11px] font-bold leading-snug sm:text-xs",
+                          "line-clamp-2 max-w-[120px] overflow-hidden text-[11px] font-bold leading-[1.35] sm:text-xs",
                           locked ? "text-[var(--min-muted)] opacity-75" : "text-[var(--min-text)]"
                         )}
                       >

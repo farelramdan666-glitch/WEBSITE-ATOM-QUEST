@@ -51,9 +51,10 @@ export function WebShell({ children }: { children: ReactNode }) {
     };
   }, [d.stats.xp, d.stats.coins, lp.level]);
 
-  // Fokus ke judul halaman / main view tiap pindah rute (aksesibilitas)
+  // Scroll ke atas & fokus ke judul halaman tiap pindah rute (hindari breadcrumb tertutup header)
   useEffect(() => {
     setMenuOpen(false);
+    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
     const t = window.setTimeout(() => {
       const h1 = viewRef.current?.querySelector<HTMLElement>("[data-page-title]");
       if (h1) h1.focus({ preventScroll: true });
@@ -124,7 +125,7 @@ export function WebShell({ children }: { children: ReactNode }) {
       <MinimalAtomicBg variant={bgVariant} />
       {/* Navbar tetap */}
       <header className="sticky top-0 z-30 border-b border-[var(--min-border)] bg-[var(--nav-bg)] backdrop-blur-md">
-        <div className="mx-auto flex h-[60px] max-w-[1180px] items-center gap-2 px-3 min-[720px]:h-[68px] sm:px-6 xl:gap-5">
+        <div className="mx-auto flex min-h-[60px] w-full max-w-[1600px] items-center gap-2 px-3 py-1.5 min-[720px]:min-h-[68px] sm:px-6 lg:px-8 xl:gap-5 xl:px-10">
           <button
             type="button"
             onClick={() => navTo("/home")}
@@ -272,7 +273,7 @@ export function WebShell({ children }: { children: ReactNode }) {
         id="view"
         ref={viewRef}
         tabIndex={-1}
-        className="relative z-10 mx-auto w-full max-w-[1180px] px-[14px] pt-4 pb-28 focus:outline-none min-[720px]:px-6 min-[720px]:pt-6 lg:pb-14"
+        className="relative z-10 mx-auto w-full max-w-[1600px] px-[14px] pt-4 pb-28 focus:outline-none min-[720px]:px-6 min-[720px]:pt-6 lg:px-8 lg:pb-14 xl:px-10"
       >
         {children}
       </main>

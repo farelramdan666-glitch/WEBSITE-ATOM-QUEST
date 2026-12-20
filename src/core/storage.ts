@@ -3,6 +3,7 @@ import type { AccountDraft, Settings, UserData } from "./types";
 // Satu pintu penyimpanan: hanya berkas ini yang menyentuh localStorage untuk data akun & progres.
 const KEY = "atomquest.data.v1";
 const ACCOUNTS_KEY = "atomquest.accounts.v2";
+const SCOPED_KEY = "atomquest.scoped.v1";
 const SKEY = "atomquest.settings.v1";
 const memory: Record<string, string> = {};
 
@@ -135,6 +136,69 @@ export function upsertAccount(draft: AccountDraft, makeActive = true): AccountsS
   return s;
 }
 
+export function removeAccountByUid(uid: string) {
+  const s = loadAccountsStore();
+  delete s.accounts[uid];
+  if (s.activeUid === uid) s.activeUid = null;
+  saveAccountsStore(s);
+  clearScopedProgressForUid(uid);
+  const legacy = loadUser();
+  if (legacy.status === "ok" && legacy.data?.profile.uid === uid) {
+    clearUser();
+  }
+}
+
+/* ---------- Penyimpanan Progres Scoped (userId + kodeKelas, termasuk KMA-E5UV) ---------- */
+
+function scopedMap(): Record<string, UserData> {
+  const raw = read(SCOPED_KEY);
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw) as Record<string, UserData>;
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function scopedId(uid: string, kodeKelas: string): string {
+  return `${uid}::${kodeKelas.trim().toUpperCase()}`;
+}
+
+export function saveScopedProgress(uid: string, kodeKelas: string, data: UserData) {
+  if (!uid || !kodeKelas) return;
+  const map = scopedMap();
+  map[scopedId(uid, kodeKelas)] = data;
+  write(SCOPED_KEY, JSON.stringify(map));
+}
+
+export function loadScopedProgress(uid: string, kodeKelas: string): UserData | null {
+  if (!uid || !kodeKelas) return null;
+  const entry = scopedMap()[scopedId(uid, kodeKelas)];
+  return entry && valid(entry) ? entry : null;
+}
+
+export function clearScopedProgress(uid: string, kodeKelas: string) {
+  if (!uid || !kodeKelas) return;
+  const map = scopedMap();
+  delete map[scopedId(uid, kodeKelas)];
+  write(SCOPED_KEY, JSON.stringify(map));
+}
+
+export function clearScopedProgressForUid(uid: string) {
+  if (!uid) return;
+  const map = scopedMap();
+  const prefix = `${uid}::`;
+  let changed = false;
+  for (const k of Object.keys(map)) {
+    if (k.startsWith(prefix)) {
+      delete map[k];
+      changed = true;
+    }
+  }
+  if (changed) write(SCOPED_KEY, JSON.stringify(map));
+}
+
 export function getUnlinkedLegacyUser(currentUid: string): UserData | null {
   const s = loadAccountsStore();
   if (s.legacyHandledUids.includes(currentUid)) return null;
@@ -160,10 +224,12 @@ export function markLegacyHandled(uid: string) {
   }
 }
 
-export const defaultSettings: Settings = { music: true, sfx: true, fontScale: 1, theme: "auto", tim: "", dosen: "" };
+export const DEFAULT_FONT_SCALE = 1.2;
+
+export const defaultSettings: Settings = { music: true, sfx: true, fontScale: DEFAULT_FONT_SCALE, theme: "auto", tim: "", dosen: "" };
 
 /**
- * Deteksi perangkat HP untuk menetapkan default Ukuran Teks (90% di HP, 100% di desktop/laptop)
+ * Deteksi perangkat HP untuk menetapkan default Ukuran Teks (90% di HP, 120% di desktop/laptop)
  * bila pengguna belum pernah menyimpan pilihan manual di localStorage.
  */
 export function isMobilePhoneDevice(): boolean {
@@ -178,7 +244,7 @@ export function isMobilePhoneDevice(): boolean {
 }
 
 export function getDefaultFontScale(): number {
-  return isMobilePhoneDevice() ? 0.9 : 1;
+  return isMobilePhoneDevice() ? 0.9 : DEFAULT_FONT_SCALE;
 }
 
 export function loadSettings(): Settings {
@@ -187,10 +253,11 @@ export function loadSettings(): Settings {
   if (!raw) return base;
   try {
     const parsed = JSON.parse(raw) as Partial<Settings>;
+    const hasManual = parsed.fontScaleManual === true && typeof parsed.fontScale === "number" && Number.isFinite(parsed.fontScale);
     return {
       ...base,
       ...parsed,
-      fontScale: typeof parsed.fontScale === "number" && Number.isFinite(parsed.fontScale) ? parsed.fontScale : base.fontScale,
+      fontScale: hasManual ? parsed.fontScale! : base.fontScale,
     };
   } catch {
     return base;

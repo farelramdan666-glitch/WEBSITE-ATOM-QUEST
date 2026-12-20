@@ -1,12 +1,15 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { AccessStage, AccountDraft, AuthProfile, Character, PetType, Settings, Soal, UserData } from "./types";
 import {
-  clearLocalTrialAccounts,
+  clearScopedProgress,
   clearUser,
   getAccountByUid,
   getUnlinkedLegacyUser,
+  loadScopedProgress,
   loadSettings,
   markLegacyHandled,
+  removeAccountByUid,
+  saveScopedProgress,
   saveSettings,
   setActiveAccountUid,
   upsertAccount,
@@ -21,6 +24,7 @@ import {
   loginWithGoogle,
   logoutFirebase,
   normalizeEmail,
+  OPEN_CLASS_CODE,
   resolveUserRole,
   subscribeAuth,
   userToAuthProfile,
@@ -138,6 +142,13 @@ interface Ctx {
   selectCharacterStep: (character: Character, displayName?: string) => void;
   goBackOnboardingStep: (target: "login" | "kelas_terverifikasi") => void;
   completeNamaPetStep: (displayName: string, petType: PetType, petName: string) => void;
+  openClassResume: AccountDraft | null;
+  resumeOpenClassSession: () => void;
+  restartOpenClassSession: () => Promise<void>;
+  dismissOpenClassResume: () => void;
+  switchStudentClass: (kodeKelas: string, absen: number, kelasDoc: KelasDoc) => Promise<void>;
+  resetActiveProgress: () => Promise<void>;
+  deleteAccountData: () => Promise<void>;
   linkLegacyProgress: () => void;
   dismissLegacyPrompt: () => void;
   logQuizAttempt: (entry: { kuisId: string; jawaban: { soalId: string; materi: number; benar: boolean }[]; skor: number; lulus: boolean }) => Promise<void>;
@@ -174,6 +185,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [guru, setGuruState] = useState<GuruSession | null>(null);
   const [pendingGuruAuth, setPendingGuruAuth] = useState<PendingGuruAuth | null>(null);
   const [guruRejectedMsg, setGuruRejectedMsg] = useState("");
+  const [openClassResume, setOpenClassResume] = useState<AccountDraft | null>(null);
+  const openClassResumeRef = useRef<AccountDraft | null>(null);
+  openClassResumeRef.current = openClassResume;
+  const freshLoginUidRef = useRef<string | null>(null);
   const [authReady, setAuthReady] = useState(!isFirebaseConfigured);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [celebrations, setCelebrations] = useState<Celebration[]>([]);
@@ -271,32 +286,60 @@ export function AppProvider({ children }: { children: ReactNode }) {
             userData: mergedUser,
           };
           if (sDoc.percobaanTambahan) setPercobaanTambahan(sDoc.percobaanTambahan);
+        } else if (kode === OPEN_CLASS_CODE) {
+          // Kelas Terbuka (KMA-E5UV): pertahankan progres lokal scoped userId + KMA-E5UV meski belum ada doc Firestore
+          const scopedOpen = loadScopedProgress(authProfile.uid, OPEN_CLASS_CODE) ?? draft.userData;
+          if (scopedOpen) {
+            const hydrated = applyDecay(scopedOpen);
+            hydrated.badges = computeBadges(hydrated);
+            draft = {
+              auth: authProfile,
+              stage: "siap",
+              kodeKelas: OPEN_CLASS_CODE,
+              absen: hydrated.profile.absen ?? draft.absen ?? 1,
+              character: hydrated.profile.character,
+              petType: hydrated.pet.type,
+              petName: hydrated.pet.name,
+              userData: hydrated,
+            };
+          } else {
+            draft = { auth: authProfile, stage: "login" };
+          }
         } else {
-          // Dokumen siswa di kelas tidak ditemukan (misal di-reset oleh guru) -> ulangi onboarding kelas
+          // Dokumen siswa di kelas guru tidak ditemukan (misal di-reset oleh guru) -> ulangi onboarding kelas
           draft = { auth: authProfile, stage: "login" };
         }
       }
     } catch {
-      // Cache offline / Firestore gagal -> pakai salinan lokal per UID
+      // Cache offline / Firestore gagal -> pakai salinan lokal scoped per UID
+      const fallbackKode = draft.kodeKelas;
+      if (fallbackKode) {
+        const scoped = loadScopedProgress(authProfile.uid, fallbackKode);
+        if (scoped && !draft.userData) {
+          draft = {
+            ...draft,
+            stage: "siap",
+            character: scoped.profile.character,
+            petType: scoped.pet.type,
+            petName: scoped.pet.name,
+            userData: applyDecay(scoped),
+          };
+        }
+      }
     }
 
     return draft;
   }, []);
 
   const clearSessionState = useCallback(() => {
+    // Bersihkan state sesi aktif di memori saja — JANGAN menghapus progres tersimpan (termasuk scoped userId + KMA-E5UV)
     setGuruSession(null);
     setPendingGuruAuth(null);
+    setOpenClassResume(null);
     setCatatanGuru("");
     setPercobaanTambahan({});
     setKelasConfig(DEFAULT_PENGATURAN);
     setGuruRejectedMsg("");
-    clearLocalTrialAccounts();
-    try {
-      localStorage.removeItem(DAILY_KEY);
-      localStorage.removeItem("atomquest.pet.companion.v1");
-    } catch {
-      // abaikan
-    }
     setCompanionPrefs({ corner: "br", hidden: false, small: false, quiet: false, lastSeen: 0 });
     setDailyMission({ date: todayStr(), concept: false, lab: false, game: false });
     persistAccount(null);
@@ -372,6 +415,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
         }
 
         if (!redirectHandled) {
+          // Bila user baru saja klik login dan sudah memicu pilihan Sesi Terbuka (KMA-E5UV), jangan timpa state pilihan itu
+          if (freshLoginUidRef.current === user.uid && openClassResumeRef.current) {
+            if (!cancelled) setAuthReady(true);
+            return;
+          }
           const draft = await resolveSignedInProfile(userToAuthProfile(user));
           if (!cancelled) persistAccount(draft);
         }
@@ -491,6 +539,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       };
       persistAccount(updatedAcc);
 
+      if (updatedAcc.kodeKelas) {
+        saveScopedProgress(curAcc.auth.uid, updatedAcc.kodeKelas, next);
+      }
       if (updatedAcc.kodeKelas && updatedAcc.absen) {
         saveSiswaDoc(updatedAcc.kodeKelas, curAcc.auth.uid, updatedAcc.absen, next).catch(() => {});
       }
@@ -546,6 +597,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const res = await loginWithGoogle();
     if (res.redirected || !res.profile) return "redirect";
     const draft = await resolveSignedInProfile(res.profile);
+    // Bila kelas terakhir adalah Kelas Terbuka (KMA-E5UV) dengan progres tersimpan,
+    // tampilkan kartu pilihan: (a) Lanjutkan Sesi Terbuka, (b) Mulai Ulang Sesi Terbuka, (c) Masukkan Kode Kelas Guru.
+    if (draft.stage === "siap" && draft.kodeKelas === OPEN_CLASS_CODE && draft.userData) {
+      freshLoginUidRef.current = res.profile.uid;
+      setOpenClassResume(draft);
+      const choiceDraft: AccountDraft = {
+        auth: draft.auth,
+        stage: "login",
+        kodeKelas: OPEN_CLASS_CODE,
+        absen: draft.absen,
+        character: draft.character,
+        petType: draft.petType,
+        petName: draft.petName,
+      };
+      accountRef.current = choiceDraft;
+      dataRef.current = null;
+      setAccount(choiceDraft);
+      return "login";
+    }
+    freshLoginUidRef.current = null;
+    setOpenClassResume(null);
     persistAccount(draft);
     return draft.stage;
   }, [persistAccount, resolveSignedInProfile]);
@@ -757,6 +829,100 @@ export function AppProvider({ children }: { children: ReactNode }) {
     []
   );
 
+  const resumeOpenClassSession = useCallback(() => {
+    const saved = openClassResumeRef.current;
+    if (!saved) return;
+    freshLoginUidRef.current = null;
+    setOpenClassResume(null);
+    persistAccount(saved);
+  }, [persistAccount]);
+
+  const restartOpenClassSession = useCallback(async () => {
+    const saved = openClassResumeRef.current;
+    const curAcc = saved ?? accountRef.current;
+    if (!curAcc) return;
+    freshLoginUidRef.current = null;
+    setOpenClassResume(null);
+    clearScopedProgress(curAcc.auth.uid, OPEN_CLASS_CODE);
+    const freshUser = createUser({
+      name: curAcc.userData?.profile.name || curAcc.auth.displayName,
+      character: curAcc.character || "boy",
+      petType: curAcc.petType || "fox",
+      petName: curAcc.petName || defaultPetName(curAcc.petType || "fox"),
+      absen: curAcc.absen ?? 1,
+      kodeKelas: OPEN_CLASS_CODE,
+      uid: curAcc.auth.uid,
+      lastLoginAt: Date.now(),
+    });
+    const nextAcc: AccountDraft = {
+      auth: curAcc.auth,
+      stage: "siap",
+      kodeKelas: OPEN_CLASS_CODE,
+      absen: freshUser.profile.absen,
+      character: freshUser.profile.character,
+      petType: freshUser.pet.type,
+      petName: freshUser.pet.name,
+      userData: freshUser,
+    };
+    persistAccount(nextAcc);
+    saveScopedProgress(curAcc.auth.uid, OPEN_CLASS_CODE, freshUser);
+    await saveSiswaDoc(OPEN_CLASS_CODE, curAcc.auth.uid, freshUser.profile.absen ?? 1, freshUser).catch(() => {});
+  }, [persistAccount]);
+
+  const dismissOpenClassResume = useCallback(() => {
+    freshLoginUidRef.current = null;
+    setOpenClassResume(null);
+  }, []);
+
+  const switchStudentClass = useCallback(
+    async (kodeKelas: string, absen: number, kelasDoc: KelasDoc) => {
+      const curAcc = accountRef.current;
+      const curData = curAcc?.userData ?? dataRef.current;
+      if (!curAcc || !curData) throw new Error("Sesi siswa tidak ditemukan.");
+      await claimClassAndAbsen(kodeKelas, curAcc.auth.uid, absen, curAcc.kodeKelas, curAcc.absen);
+      setKelasConfig(kelasDoc.pengaturan);
+      const nextUser: UserData = {
+        ...curData,
+        profile: { ...curData.profile, kodeKelas, absen },
+      };
+      commit(nextUser, null);
+      await saveSiswaDoc(kodeKelas, curAcc.auth.uid, absen, nextUser).catch(() => {});
+    },
+    [commit]
+  );
+
+  const resetActiveProgress = useCallback(async () => {
+    const curAcc = accountRef.current;
+    const curData = curAcc?.userData ?? dataRef.current;
+    if (!curAcc || !curData) return;
+    const kode = curData.profile.kodeKelas || curAcc.kodeKelas || OPEN_CLASS_CODE;
+    const absen = curData.profile.absen ?? curAcc.absen ?? 1;
+    clearScopedProgress(curAcc.auth.uid, kode);
+    const freshUser = createUser({
+      name: curData.profile.name,
+      character: curData.profile.character,
+      petType: curData.pet.type,
+      petName: curData.pet.name,
+      absen,
+      kodeKelas: kode,
+      uid: curAcc.auth.uid,
+      lastLoginAt: Date.now(),
+    });
+    commit(freshUser, null);
+    await saveSiswaDoc(kode, curAcc.auth.uid, absen, freshUser).catch(() => {});
+  }, [commit]);
+
+  const deleteAccountData = useCallback(async () => {
+    const curAcc = accountRef.current;
+    if (curAcc) {
+      removeAccountByUid(curAcc.auth.uid);
+    } else {
+      clearUser();
+    }
+    await logoutFirebase().catch(() => {});
+    clearSessionState();
+  }, [clearSessionState]);
+
   const resetAll = useCallback(() => {
     const curAcc = accountRef.current;
     if (!curAcc) {
@@ -828,6 +994,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     selectCharacterStep,
     goBackOnboardingStep,
     completeNamaPetStep,
+    openClassResume,
+    resumeOpenClassSession,
+    restartOpenClassSession,
+    dismissOpenClassResume,
+    switchStudentClass,
+    resetActiveProgress,
+    deleteAccountData,
     linkLegacyProgress,
     dismissLegacyPrompt,
     logQuizAttempt,

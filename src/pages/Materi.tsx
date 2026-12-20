@@ -52,7 +52,7 @@ function MateriFrame({
   children: ReactNode;
 }) {
   return (
-    <div className="mx-auto w-full max-w-[1040px] space-y-5">
+    <div className="mx-auto w-full max-w-[1400px] space-y-5">
       {/* Breadcrumb sejajar container utama */}
       <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-[var(--min-muted)]">
         <button

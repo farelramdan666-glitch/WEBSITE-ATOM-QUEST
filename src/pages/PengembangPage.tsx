@@ -75,7 +75,7 @@ export function PengembangPage() {
     <div className="relative min-h-screen text-[var(--min-text)]">
       <MinimalAtomicBg variant="home" />
       <header className="sticky top-0 z-20 border-b border-[var(--min-border)] bg-[var(--nav-bg)] backdrop-blur-md">
-        <div className="mx-auto flex h-[64px] max-w-[1180px] items-center justify-between gap-3 px-4 sm:px-6">
+        <div className="mx-auto flex min-h-[64px] w-full max-w-[1600px] items-center justify-between gap-3 px-4 py-1.5 sm:px-6 lg:px-8 xl:px-10">
           <Button
             variant="secondary"
             size="sm"
@@ -91,7 +91,7 @@ export function PengembangPage() {
         </div>
       </header>
 
-      <main className="relative z-10 mx-auto max-w-[1080px] space-y-6 px-4 py-6 sm:px-6 sm:py-8">
+      <main className="relative z-10 mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 sm:px-6 sm:py-8 lg:px-8 xl:px-10">
         {/* Hero Identitas Proyek */}
         <Reveal>
           <section className="hero-card grid items-center gap-5 p-6 sm:p-8 md:grid-cols-[1fr_auto]">
@@ -105,10 +105,10 @@ export function PengembangPage() {
               <h1 className="font-display text-2xl font-bold text-[var(--text-main)] sm:text-4xl">
                 {PENGEMBANG_INFO.namaProyek}
               </h1>
-              <p className="text-sm font-semibold text-[var(--text-muted)] sm:text-base">
+              <p className="max-w-2xl text-sm font-semibold text-[var(--text-muted)] sm:text-base">
                 {PENGEMBANG_INFO.tagline}
               </p>
-              <p className="text-sm font-semibold leading-relaxed text-[var(--text-muted)]">
+              <p className="max-w-2xl text-sm font-semibold leading-relaxed text-[var(--text-muted)]">
                 {PENGEMBANG_INFO.tujuanSingkat}
               </p>
             </div>

@@ -19,9 +19,10 @@ import {
   UserCheck,
   Users,
 } from "lucide-react";
-import { Backdrop } from "../components/art/Backdrop";
+import { MinimalAtomicBg } from "../components/art/MinimalAtomicBg";
 import { Mascot } from "../components/art/Mascot";
 import { Button, MuteButton, ThemeToggleButton } from "../components/ui";
+import { sfx } from "../core/audio";
 import { go } from "../core/router";
 import { useApp } from "../core/store";
 import { BANK } from "../data/soal";
@@ -69,6 +70,7 @@ export function GuruLoginPage() {
   const [nama, setNama] = useState("");
   const [sekolah, setSekolah] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [busyLogout, setBusyLogout] = useState(false);
 
   useEffect(() => {
     if (guru) go("/guru");
@@ -138,122 +140,168 @@ export function GuruLoginPage() {
   };
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center px-4 py-10 text-[var(--min-text)]">
-      <Backdrop />
-      <div className="min-card relative z-10 w-full max-w-md space-y-5 p-6 sm:p-7">
-        <div className="flex items-center justify-between">
-          <button type="button" onClick={() => go("/")} className="min-btn min-btn-ghost !px-2 !text-sm">
-            ← Kembali
-          </button>
-          <span className="rounded-full bg-[var(--min-surface-alt)] px-3 py-1 font-display text-xs font-bold text-[var(--min-link)]">
-            Mode Guru
-          </span>
-        </div>
-
-        <div className="flex items-center gap-3.5">
-          <Mascot className="size-14 shrink-0" />
-          <div>
-            <h1 className="font-display text-2xl font-bold text-[var(--min-text)]">
-              {pendingGuruAuth ? "Pengajuan Akses Guru" : "Masuk Mode Guru"}
-            </h1>
-            <p className="text-xs font-semibold text-[var(--min-muted)]">
-              {pendingGuruAuth
-                ? pendingGuruAuth.email
-                : "Gunakan akun Google untuk masuk atau mengajukan akses guru."}
-            </p>
-          </div>
-        </div>
-
-        {!isFirebaseConfigured && (
-          <div role="alert" className="rounded-xl bg-[var(--bg-warn-soft)] p-3 text-xs font-bold text-[var(--text-warn-soft)]">
-            Firebase belum dikonfigurasi. Lengkapi berkas <code>.env</code> untuk mengaktifkan login Google.
-          </div>
-        )}
-
-        {err && (
-          <div role="alert" className="rounded-xl bg-[var(--bg-danger-soft)] p-3 text-xs font-bold text-[var(--text-danger-soft)]">
-            {err}
-          </div>
-        )}
-
-        {!pendingGuruAuth ? (
+    <div className="relative flex min-h-dvh flex-col text-[var(--min-text)]">
+      <MinimalAtomicBg variant="home" />
+      <header className="sticky top-0 z-20 border-b border-[var(--min-border)] bg-[var(--nav-bg)] backdrop-blur-md">
+        <div className="mx-auto flex min-h-[64px] w-full max-w-[1600px] items-center justify-between gap-3 px-4 py-1.5 sm:px-6 lg:px-8 xl:px-10">
           <button
             type="button"
-            onClick={handleLogin}
-            disabled={busy || !isFirebaseConfigured}
-            className="min-btn min-btn-secondary w-full !justify-center disabled:opacity-50"
+            onClick={() => {
+              sfx("nav_switch");
+              go("/");
+            }}
+            className="min-btn min-btn-secondary !min-h-[40px] !px-3.5 !text-sm"
           >
-            <GoogleLogoSvg className="size-5 shrink-0" />
-            <span>{busy ? "Memeriksa akun..." : "Masuk dengan Google"}</span>
+            ← Beranda
           </button>
-        ) : loadingPengajuan ? (
-          <p className="text-center text-sm font-semibold text-[var(--min-muted)]">Memeriksa status pengajuan...</p>
-        ) : pengajuan?.status === "menunggu" ? (
-          <div className="space-y-4">
-            <div className="rounded-2xl border border-[var(--min-border)] bg-[var(--min-surface-alt)] p-4 text-sm">
-              <p className="font-display text-base font-bold text-[var(--min-text)]">Menunggu persetujuan</p>
-              <p className="mt-1 text-xs font-semibold text-[var(--min-muted)]">
-                Pengajuan atas nama <strong>{pengajuan.nama}</strong> ({pengajuan.sekolah}) sedang menunggu persetujuan admin.
+          <span className="font-display text-base font-bold text-[var(--min-text)] sm:text-lg">Portal Guru</span>
+          <div className="flex items-center gap-2">
+            <ThemeToggleButton className="!size-[40px] !min-h-[40px] !min-w-[40px]" />
+            <MuteButton className="!size-[40px] !min-h-[40px] !min-w-[40px]" />
+          </div>
+        </div>
+      </header>
+
+      <main className="relative z-10 flex flex-1 items-center justify-center px-4 py-8 sm:px-6">
+        <div className="min-card animate-page w-full max-w-lg space-y-5 p-6 sm:p-8">
+          <div className="flex items-center justify-between gap-3">
+            <span className="inline-flex items-center rounded-full border border-[var(--min-border)] bg-[var(--min-surface-alt)] px-3 py-1 font-display text-xs font-bold text-[var(--min-link)]">
+              Mode Guru · Kelola Kelas
+            </span>
+            <span className="text-xs font-semibold text-[var(--min-muted)]">Terpisah dari kode siswa</span>
+          </div>
+
+          <div className="flex items-center gap-4">
+            <div className="flex size-16 shrink-0 items-center justify-center rounded-2xl border border-[var(--min-border)] bg-[var(--min-surface-alt)] p-1.5">
+              <Mascot className="size-full" />
+            </div>
+            <div className="min-w-0">
+              <h1 className="font-display text-2xl font-bold text-[var(--min-text)] sm:text-3xl">
+                {pendingGuruAuth ? "Pengajuan Akses Guru" : "Masuk sebagai Guru"}
+              </h1>
+              <p className="mt-0.5 text-xs font-semibold leading-relaxed text-[var(--min-muted)] sm:text-sm">
+                {pendingGuruAuth
+                  ? pendingGuruAuth.email
+                  : "Kelola kelas, kode akses, pengaturan KKM, dan rekap progres siswa."}
               </p>
             </div>
-            <button
-              type="button"
-              onClick={async () => {
-                await logoutAll();
-                go("/");
-              }}
-              className="min-btn min-btn-secondary w-full !justify-center"
-            >
-              <LogOut className="size-4" /> Keluar
-            </button>
           </div>
-        ) : (
-          <form onSubmit={handleSubmitPengajuan} className="space-y-3.5">
-            {pengajuan?.status === "ditolak" && (
-              <div role="alert" className="rounded-xl bg-[var(--bg-danger-soft)] p-3 text-xs font-bold text-[var(--text-danger-soft)]">
-                Pengajuan sebelumnya ditolak. Silakan perbarui data lalu ajukan kembali.
-              </div>
-            )}
-            <label className="block space-y-1">
-              <span className="font-display text-sm font-bold text-[var(--min-text)]">Nama Lengkap</span>
-              <input
-                required
-                value={nama}
-                onChange={(e) => setNama(e.target.value)}
-                maxLength={80}
-                placeholder="Nama guru"
-                className="min-input"
-              />
-            </label>
-            <label className="block space-y-1">
-              <span className="font-display text-sm font-bold text-[var(--min-text)]">Sekolah</span>
-              <input
-                required
-                value={sekolah}
-                onChange={(e) => setSekolah(e.target.value)}
-                maxLength={100}
-                placeholder="Nama sekolah (SMA / MA)"
-                className="min-input"
-              />
-            </label>
-            <div className="flex gap-2 pt-1">
-              <button type="submit" disabled={submitting} className="min-btn min-btn-primary flex-1 !justify-center">
-                {submitting ? "Mengirim..." : "Ajukan Akses Guru"}
-              </button>
+
+          {!isFirebaseConfigured && (
+            <div role="alert" className="rounded-xl bg-[var(--bg-warn-soft)] p-3.5 text-xs font-bold text-[var(--text-warn-soft)] sm:text-sm">
+              Firebase belum dikonfigurasi. Lengkapi berkas <code>.env</code> untuk mengaktifkan login Google.
+            </div>
+          )}
+
+          {err && (
+            <div role="alert" className="rounded-xl bg-[var(--bg-danger-soft)] p-3.5 text-xs font-bold text-[var(--text-danger-soft)] sm:text-sm">
+              {err}
+            </div>
+          )}
+
+          {!pendingGuruAuth ? (
+            <div className="space-y-3 pt-1">
               <button
                 type="button"
-                onClick={async () => {
-                  await logoutAll();
-                  go("/");
+                onClick={() => {
+                  sfx("ui_click");
+                  void handleLogin();
                 }}
-                className="min-btn min-btn-secondary shrink-0"
+                disabled={busy || !isFirebaseConfigured}
+                className="min-btn min-btn-secondary !min-h-[52px] w-full !justify-center !text-base disabled:opacity-50"
               >
-                Keluar
+                <GoogleLogoSvg className="size-5 shrink-0" />
+                <span>{busy ? "Memeriksa akun..." : "Masuk dengan Google"}</span>
+              </button>
+              <p className="text-center text-xs font-semibold text-[var(--min-muted)]">
+                Akun guru yang belum terdaftar akan diarahkan ke formulir pengajuan akses.
+              </p>
+            </div>
+          ) : loadingPengajuan ? (
+            <p className="py-4 text-center text-sm font-semibold text-[var(--min-muted)]">Memeriksa status pengajuan...</p>
+          ) : pengajuan?.status === "menunggu" ? (
+            <div className="space-y-4">
+              <div className="rounded-2xl border border-[var(--min-border)] bg-[var(--min-surface-alt)] p-4 text-sm">
+                <p className="font-display text-base font-bold text-[var(--min-text)]">Menunggu Persetujuan</p>
+                <p className="mt-1 text-xs font-semibold leading-relaxed text-[var(--min-muted)] sm:text-sm">
+                  Pengajuan atas nama <strong>{pengajuan.nama}</strong> ({pengajuan.sekolah}) sedang menunggu persetujuan admin.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={busyLogout}
+                onClick={async () => {
+                  if (busyLogout) return;
+                  setBusyLogout(true);
+                  sfx("ui_click");
+                  try {
+                    await logoutAll();
+                    go("/");
+                  } finally {
+                    setBusyLogout(false);
+                  }
+                }}
+                className="min-btn min-btn-secondary !min-h-[48px] w-full !justify-center"
+              >
+                <LogOut className="size-4" /> {busyLogout ? "Keluar..." : "Keluar"}
               </button>
             </div>
-          </form>
-        )}
-      </div>
+          ) : (
+            <form onSubmit={handleSubmitPengajuan} className="space-y-4">
+              {pengajuan?.status === "ditolak" && (
+                <div role="alert" className="rounded-xl bg-[var(--bg-danger-soft)] p-3 text-xs font-bold text-[var(--text-danger-soft)]">
+                  Pengajuan sebelumnya ditolak. Silakan perbarui data lalu ajukan kembali.
+                </div>
+              )}
+              <label className="block space-y-1.5">
+                <span className="font-display text-sm font-bold text-[var(--min-text)]">Nama Lengkap</span>
+                <input
+                  required
+                  value={nama}
+                  onChange={(e) => setNama(e.target.value)}
+                  maxLength={80}
+                  placeholder="Nama guru"
+                  className="min-input !min-h-[48px]"
+                />
+              </label>
+              <label className="block space-y-1.5">
+                <span className="font-display text-sm font-bold text-[var(--min-text)]">Sekolah</span>
+                <input
+                  required
+                  value={sekolah}
+                  onChange={(e) => setSekolah(e.target.value)}
+                  maxLength={100}
+                  placeholder="Nama sekolah (SMA / MA)"
+                  className="min-input !min-h-[48px]"
+                />
+              </label>
+              <div className="flex gap-2.5 pt-1">
+                <button type="submit" disabled={submitting || busyLogout} className="min-btn min-btn-primary !min-h-[48px] flex-1 !justify-center">
+                  {submitting ? "Mengirim..." : "Ajukan Akses Guru"}
+                </button>
+                <button
+                  type="button"
+                  disabled={submitting || busyLogout}
+                  onClick={async () => {
+                    if (busyLogout) return;
+                    setBusyLogout(true);
+                    sfx("ui_click");
+                    try {
+                      await logoutAll();
+                      go("/");
+                    } finally {
+                      setBusyLogout(false);
+                    }
+                  }}
+                  className="min-btn min-btn-secondary !min-h-[48px] shrink-0"
+                >
+                  {busyLogout ? "..." : "Keluar"}
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
+      </main>
     </div>
   );
 }
@@ -515,7 +563,7 @@ export function GuruDashboardPage() {
 
   return (
     <div className="guru-shell relative min-h-screen text-[var(--min-text)]">
-      <Backdrop />
+      <MinimalAtomicBg variant="home" />
       <div className="relative z-10 flex min-h-screen flex-col md:flex-row">
         {/* Sidebar Guru */}
         <aside className="flex w-full shrink-0 flex-col border-b border-[var(--min-border)] bg-[var(--nav-bg)] p-4 backdrop-blur-md md:w-64 md:border-b-0 md:border-r">

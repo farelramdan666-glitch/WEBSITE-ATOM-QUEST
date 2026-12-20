@@ -2,7 +2,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { Lock } from "lucide-react";
 import { AppProvider, useApp } from "./core/store";
 import { go, replace, useRoute } from "./core/router";
-import { bgmTrackForRoute, setBgmTrack, stopBgm, unlockAudio } from "./core/audio";
+import { bgmTrackForRoute, setBgmRouteAllowed, setBgmTrack, stopBgm, unlockAudio } from "./core/audio";
 import { AtomLogo } from "./components/art/AtomLogo";
 import { AppShell, Button, CelebrationLayer, ConfirmModal, SectionCard, ToastLayer } from "./components/ui";
 import { WebShell } from "./components/WebShell";
@@ -137,7 +137,9 @@ function Router() {
   // Jangan memutar BGM otomatis di halaman pembuka (/#/).
   // Saat masuk rute aplikasi lain setelah audio ter-unlock, crossfade halus ke track sesuai sesi.
   useEffect(() => {
-    if (basePath === "/" || basePath === "") {
+    const isLanding = basePath === "/" || basePath === "";
+    setBgmRouteAllowed(!isLanding);
+    if (isLanding) {
       stopBgm();
       return;
     }
@@ -149,14 +151,18 @@ function Router() {
 
   // Unlock audio secara aman pada gestur pertama (pointerdown / click / keydown) tanpa NotAllowedError.
   // Di halaman pembuka (/#/), audio hanya di-unlock tanpa langsung menyalakan BGM.
+  // Di rute Lab/Game/Kuis (sedang di BriefingCard), mulai dari Main Theme; track sesi aktif saat klik "Mulai".
   useEffect(() => {
     const onFirstGesture = () => {
       const pathNow = basePathRef.current;
       const isLanding = pathNow === "/" || pathNow === "";
+      setBgmRouteAllowed(!isLanding);
       if (isLanding) {
         unlockAudio(false);
       } else {
-        unlockAudio(musicOnRef.current, bgmTrackForRoute(pathNow));
+        const routeTrack = bgmTrackForRoute(pathNow);
+        const startTrack = routeTrack === "lab" || routeTrack === "game" || routeTrack === "quiz" ? "main" : routeTrack;
+        unlockAudio(musicOnRef.current, startTrack);
       }
       window.removeEventListener("pointerdown", onFirstGesture);
       window.removeEventListener("click", onFirstGesture);

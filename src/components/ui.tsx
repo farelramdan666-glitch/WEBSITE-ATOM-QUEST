@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type R
 import { createPortal } from "react-dom";
 import { ArrowLeft, Check, ChevronRight, Coins, Info, Minus, Moon, Plus, Sun, Volume2, VolumeX, X } from "lucide-react";
 import { cn } from "../utils/cn";
-import { setBgmTrack, sfx, startBgm } from "../core/audio";
+import { bgmTrackForRoute, setBgmTrack, sfx, unlockAudio } from "../core/audio";
+import { DEFAULT_FONT_SCALE } from "../core/storage";
 import { currentPath, go } from "../core/router";
 import { useApp, useUser } from "../core/store";
 import { levelProgress, petMood } from "../core/gamification";
@@ -295,6 +296,9 @@ export function CelebrationLayer() {
     return () => {
       window.clearTimeout(t1);
       window.clearTimeout(t2);
+      // Kembalikan BGM ke track rute aktif setelah selebrasi menetas selesai
+      const p = currentPath();
+      if (p && p !== "/") setBgmTrack(bgmTrackForRoute(p));
     };
   }, [c?.id, isHatch]);
 
@@ -371,8 +375,8 @@ export function MuteButton({ className }: { className?: string }) {
       aria-label={on ? "Matikan suara" : "Hidupkan suara"}
       aria-pressed={!on}
       onClick={() => {
+        if (!on) unlockAudio(false);
         setSettings({ music: !on, sfx: !on });
-        if (!on) window.setTimeout(startBgm, 50);
       }}
     >
       {on ? <Volume2 className="size-6" /> : <VolumeX className="size-6" />}
@@ -563,16 +567,49 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
           ))}
         </div>
       </div>
-      <div className="flex items-center justify-between gap-3 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-3 py-2">
         <span className="font-display text-base font-bold sm:text-lg">Ukuran teks</span>
-        <div className="flex items-center gap-2">
-          <Button round variant="secondary" aria-label="Perkecil teks" disabled={settings.fontScale <= 0.9} onClick={() => setSettings({ fontScale: Math.max(0.9, +(settings.fontScale - 0.1).toFixed(1)) })}>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            round
+            variant="secondary"
+            aria-label="Perkecil teks"
+            disabled={settings.fontScale <= 0.9}
+            onClick={() =>
+              setSettings({
+                fontScale: Math.max(0.9, +(settings.fontScale - 0.1).toFixed(1)),
+                fontScaleManual: true,
+              })
+            }
+          >
             <Minus className="size-5" />
           </Button>
           <span className="w-12 text-center font-bold">{Math.round(settings.fontScale * 100)}%</span>
-          <Button round variant="primary" aria-label="Perbesar teks" disabled={settings.fontScale >= 1.4} onClick={() => setSettings({ fontScale: Math.min(1.4, +(settings.fontScale + 0.1).toFixed(1)) })}>
+          <Button
+            round
+            variant="primary"
+            aria-label="Perbesar teks"
+            disabled={settings.fontScale >= 1.5}
+            onClick={() =>
+              setSettings({
+                fontScale: Math.min(1.5, +(settings.fontScale + 0.1).toFixed(1)),
+                fontScaleManual: true,
+              })
+            }
+          >
             <Plus className="size-5" />
           </Button>
+          <button
+            type="button"
+            disabled={Math.round(settings.fontScale * 100) === Math.round(DEFAULT_FONT_SCALE * 100)}
+            onClick={() => {
+              sfx("ui_click");
+              setSettings({ fontScale: DEFAULT_FONT_SCALE, fontScaleManual: true });
+            }}
+            className="min-btn min-btn-secondary !min-h-[38px] !px-3 !text-xs disabled:opacity-50"
+          >
+            Normal (120%)
+          </button>
         </div>
       </div>
       <p className="mt-2 text-xs font-semibold text-[var(--min-muted)] sm:text-sm">
@@ -612,13 +649,27 @@ export function AppShell({
     <div className="w-full space-y-4">
       {/* Breadcrumb sederhana */}
       <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-[var(--text-muted)]">
-        <button type="button" onClick={() => go("/home")} className="cursor-pointer rounded px-1 py-0.5 hover:text-[var(--text-main)] hover:underline">
+        <button
+          type="button"
+          onClick={() => {
+            sfx("nav_switch");
+            go("/home");
+          }}
+          className="cursor-pointer rounded px-1 py-0.5 hover:text-[var(--text-main)] hover:underline"
+        >
           Beranda
         </button>
         {parentLabel && back && (
           <>
             <ChevronRight className="size-4 shrink-0 opacity-70" aria-hidden />
-            <button type="button" onClick={() => go(back)} className="cursor-pointer rounded px-1 py-0.5 hover:text-[var(--text-main)] hover:underline">
+            <button
+              type="button"
+              onClick={() => {
+                sfx("nav_switch");
+                go(back);
+              }}
+              className="cursor-pointer rounded px-1 py-0.5 hover:text-[var(--text-main)] hover:underline"
+            >
               {parentLabel}
             </button>
           </>

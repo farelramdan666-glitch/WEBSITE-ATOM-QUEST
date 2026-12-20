@@ -82,6 +82,7 @@ export interface Settings {
   music: boolean;
   sfx: boolean;
   fontScale: number;
+  fontScaleManual?: boolean;
   theme?: ThemeMode;
   tim: string;
   dosen: string;

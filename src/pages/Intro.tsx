@@ -27,7 +27,16 @@ import { OPEN_CLASS_CODE, verifyClassCode } from "../firebase/auth";
 import type { KelasDoc } from "../firebase/firestore";
 import { MATERI } from "../data/materi";
 import { TUJUAN } from "../data/tujuan";
-import { PET_LABEL, cleanName, defaultPetName, levelFromXp } from "../core/gamification";
+import { PET_LABEL, cleanName, defaultPetName, levelFromXp, materiDone } from "../core/gamification";
+
+function toTitleCase(raw: string): string {
+  return raw
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+    .join(" ");
+}
 import type { AccessStage, Character, PetType } from "../core/types";
 import { cn } from "../utils/cn";
 
@@ -84,7 +93,7 @@ function HeroPet({ type, label, offsetMs }: { type: "cat" | "fox"; label: string
       }}
       onMouseLeave={() => setReact(null)}
       aria-label={`Sapa pet ${label}`}
-      className="relative z-20 size-[64px] shrink-0 cursor-pointer border-0 bg-transparent p-0 transition-transform duration-150 hover:-translate-y-1 hover:scale-105 sm:size-[90px] lg:size-[104px]"
+      className="relative z-20 size-[54px] shrink-0 cursor-pointer border-0 bg-transparent p-0 transition-transform duration-150 hover:-translate-y-1 hover:scale-105 sm:size-[90px] lg:size-[106px] xl:size-[118px]"
     >
       {sparkId !== null && (
         <div key={sparkId} className="pointer-events-none absolute inset-x-0 -top-4 z-30 flex justify-center gap-1" aria-hidden>
@@ -123,9 +132,17 @@ function HeroPet({ type, label, offsetMs }: { type: "cat" | "fox"; label: string
 
 function HeroCast() {
   return (
-    <div className="relative mx-auto flex w-full max-w-[440px] items-end justify-center px-1 pb-3 pt-4 sm:pb-4 sm:pt-5">
+    <div className="relative mx-auto flex w-full max-w-[440px] items-end justify-center px-1 pb-3 pt-4 sm:pb-4 sm:pt-5 lg:max-w-[500px] xl:max-w-[560px]">
       {/* Formasi rapat Trainer + Partner sejajar tepat di garis lantai laboratorium */}
       <div className="relative z-10 flex items-end justify-center">
+        <span
+          aria-hidden
+          className="pointer-events-none absolute -bottom-1 inset-x-4 z-0 h-4 rounded-full blur-[6px]"
+          style={{
+            background:
+              "radial-gradient(ellipse at center, rgba(9, 32, 109, 0.26) 0%, rgba(9, 32, 109, 0.08) 58%, transparent 100%)",
+          }}
+        />
         <div className="relative z-20 -mr-5 sm:-mr-6">
           <HeroPet type="cat" label="Kucing Hiu" offsetMs={400} />
         </div>
@@ -136,7 +153,7 @@ function HeroCast() {
           groundShadow
           idleOffsetMs={0}
           idleIntensity="subtle"
-          className="relative z-10 -mr-3 h-[184px] w-[132px] shrink-0 translate-y-[5px] sm:h-[224px] sm:w-[162px] lg:h-[248px] lg:w-[178px]"
+          className="relative z-10 -mr-3 h-[156px] w-[112px] shrink-0 translate-y-[5px] sm:h-[224px] sm:w-[162px] lg:h-[252px] lg:w-[180px] xl:h-[278px] xl:w-[198px]"
         />
         <Researcher
           kind="girl"
@@ -145,7 +162,7 @@ function HeroCast() {
           groundShadow
           idleOffsetMs={1400}
           idleIntensity="subtle"
-          className="relative z-10 -ml-3 h-[184px] w-[132px] shrink-0 translate-y-[5px] sm:h-[224px] sm:w-[162px] lg:h-[248px] lg:w-[178px]"
+          className="relative z-10 -ml-3 h-[156px] w-[112px] shrink-0 translate-y-[5px] sm:h-[224px] sm:w-[162px] lg:h-[252px] lg:w-[180px] xl:h-[278px] xl:w-[198px]"
         />
         <div className="relative z-20 -ml-5 sm:-ml-6">
           <HeroPet type="fox" label="Rubah" offsetMs={2100} />
@@ -247,9 +264,9 @@ export function PublicHomePage() {
 
       {/* Header Publik */}
       <header className="sticky top-0 z-30 border-b border-[var(--min-border)] bg-[var(--nav-bg)] backdrop-blur-md">
-        <div className="mx-auto flex h-[64px] max-w-[1180px] items-center gap-3 px-4 sm:px-6">
-          <div className="flex items-center gap-2.5 font-display text-xl font-bold text-[var(--min-text)]">
-            <span className="min-icon-box size-9 p-1.5">
+        <div className="mx-auto flex min-h-[64px] w-full max-w-[1600px] items-center gap-3 px-4 py-1.5 sm:px-6 lg:px-8 xl:px-10">
+          <div className="flex shrink-0 items-center gap-2 font-display text-base font-bold whitespace-nowrap text-[var(--min-text)] sm:gap-2.5 sm:text-xl">
+            <span className="min-icon-box size-8 shrink-0 p-1.5 sm:size-9">
               <img src="/aset-asli/atom.png" alt="Logo Atom Quest" className="size-full object-contain" />
             </span>
             <span>Atom Quest</span>
@@ -296,10 +313,10 @@ export function PublicHomePage() {
         </div>
       </header>
 
-      <main className="relative z-10 mx-auto max-w-[1180px] space-y-8 px-4 py-6 sm:px-6 sm:py-8">
+      <main className="relative z-10 mx-auto w-full max-w-[1600px] space-y-8 px-4 py-6 sm:px-6 sm:py-8 lg:px-8 xl:px-10">
         {/* Hero Pembuka */}
-        <section id="login-box" className="hero-card grid items-center gap-6 px-5 py-6 sm:px-9 sm:py-8 lg:grid-cols-[1.12fr_0.88fr] lg:gap-8">
-          <div className="relative z-10 space-y-3.5">
+        <section id="login-box" className="hero-card grid items-center gap-6 px-4 py-6 sm:px-9 sm:py-8 lg:grid-cols-[1.08fr_0.92fr] lg:gap-8 xl:gap-10">
+          <div className="relative z-10 min-w-0 space-y-3.5">
             <span className="inline-block rounded-full border border-[var(--min-border)] bg-[var(--min-surface)] px-3.5 py-1 font-display text-xs font-bold uppercase tracking-wider text-[var(--min-link)]">
               Kimia Kelas X (Fase E) · SMA/MA
             </span>
@@ -384,7 +401,7 @@ export function PublicHomePage() {
             )}
           </div>
 
-          <div className="relative z-10 flex flex-col items-center justify-end pt-2 sm:pt-4">
+          <div className="relative z-10 flex min-w-0 flex-col items-center justify-end pt-2 sm:pt-4">
             <HeroCast />
           </div>
         </section>
@@ -466,7 +483,7 @@ export function PublicHomePage() {
 
       {/* Footer Standar Produk */}
       <footer className="relative z-10 border-t border-[var(--min-border)] bg-[var(--min-surface)] py-7 text-sm text-[var(--min-muted)]">
-        <div className="mx-auto max-w-[1180px] space-y-5 px-4 sm:px-6">
+        <div className="mx-auto w-full max-w-[1600px] space-y-5 px-4 sm:px-6 lg:px-8 xl:px-10">
           <div className="flex flex-col justify-between gap-5 md:flex-row md:items-center">
             <div className="max-w-lg space-y-1">
               <p className="font-display text-base font-bold text-[var(--min-text)]">ATOM QUEST</p>
@@ -555,15 +572,29 @@ export function PublicHomePage() {
 
 /* ==================== 2. KODE KELAS & NOMOR ABSEN (/kode-kelas) ==================== */
 export function KelasCodePage() {
-  const { account, legacyCandidate, completeClassStep, linkLegacyProgress, dismissLegacyPrompt, logoutStudent, notify } = useApp();
+  const {
+    account,
+    legacyCandidate,
+    openClassResume,
+    resumeOpenClassSession,
+    restartOpenClassSession,
+    dismissOpenClassResume,
+    completeClassStep,
+    linkLegacyProgress,
+    dismissLegacyPrompt,
+    logoutStudent,
+    notify,
+  } = useApp();
 
-  const [kodeInput, setKodeInput] = useState(account?.kodeKelas || "");
+  const [kodeInput, setKodeInput] = useState(account?.kodeKelas && account.kodeKelas !== OPEN_CLASS_CODE ? account.kodeKelas : "");
   const [verifiedKelas, setVerifiedKelas] = useState<KelasDoc | null>(null);
   const [absenInput, setAbsenInput] = useState(account?.absen ? String(account.absen) : "");
   const [errKode, setErrKode] = useState("");
   const [errAbsen, setErrAbsen] = useState("");
   const [busyVerify, setBusyVerify] = useState(false);
   const [busySave, setBusySave] = useState(false);
+  const [busyOpenAction, setBusyOpenAction] = useState(false);
+  const [confirmRestartOpen, setConfirmRestartOpen] = useState(false);
 
   const [failCount, setFailCount] = useState(0);
   const [lockUntil, setLockUntil] = useState(0);
@@ -661,16 +692,20 @@ export function KelasCodePage() {
           <div className="mb-6 flex items-center justify-between gap-3 rounded-2xl border border-[var(--min-border)] bg-[var(--min-surface-alt)] px-4 py-3">
             <div className="flex min-w-0 items-center gap-3">
               <span className="min-icon-box size-10 shrink-0 !rounded-full font-display text-base font-bold">
-                {account.auth.displayName.charAt(0).toUpperCase()}
+                {(account.auth.displayName.charAt(0) || "S").toUpperCase()}
               </span>
               <div className="min-w-0">
-                <p className="truncate font-display text-base font-bold text-[var(--min-text)]">{account.auth.displayName}</p>
+                <p className="truncate font-display text-base font-bold text-[var(--min-text)]">
+                  {toTitleCase(account.auth.displayName) || "Siswa"}
+                </p>
                 <p className="truncate text-xs font-semibold text-[var(--min-muted)] sm:text-sm">{account.auth.email}</p>
               </div>
             </div>
             <button
               type="button"
+              disabled={busyOpenAction || busySave}
               onClick={async () => {
+                sfx("ui_click");
                 await logoutStudent();
                 go("/");
               }}
@@ -680,8 +715,111 @@ export function KelasCodePage() {
             </button>
           </div>
 
-          <h1 className="font-display text-2xl font-bold text-[var(--min-text)] sm:text-3xl">Data Kelas Siswa</h1>
-          <p className="mt-1.5 text-sm font-semibold text-[var(--min-muted)]">Belum punya kode kelas? Minta kode kelas ke gurumu.</p>
+          {openClassResume && openClassResume.userData ? (
+            <div className="animate-pop space-y-5">
+              <div>
+                <span className="inline-flex items-center rounded-full border border-[var(--min-border)] bg-[var(--min-surface-alt)] px-3 py-0.5 font-display text-xs font-bold text-[var(--min-link)]">
+                  Kelas Terbuka · {OPEN_CLASS_CODE}
+                </span>
+                <h1 className="mt-2 font-display text-2xl font-bold text-[var(--min-text)] sm:text-3xl">
+                  Pilih Sesi Belajarmu
+                </h1>
+                <p className="mt-1 text-sm font-semibold text-[var(--min-muted)]">
+                  Progres sesi terbukamu masih tersimpan aman ({materiDone(openClassResume.userData)}/6 materi selesai · Level{" "}
+                  {levelFromXp(openClassResume.userData.stats.xp)} · {openClassResume.userData.stats.xp} XP).
+                </p>
+              </div>
+
+              <div className="space-y-3">
+                <button
+                  type="button"
+                  disabled={busyOpenAction}
+                  onClick={() => {
+                    sfx("login_success");
+                    resumeOpenClassSession();
+                    notify("ok", "Melanjutkan Sesi Terbuka.");
+                    go("/home");
+                  }}
+                  className="min-btn min-btn-primary !min-h-[52px] w-full !justify-between !px-5 !text-base"
+                >
+                  <span>Lanjutkan Sesi Terbuka</span>
+                  <ArrowRight className="size-5" aria-hidden />
+                </button>
+
+                {!confirmRestartOpen ? (
+                  <button
+                    type="button"
+                    disabled={busyOpenAction}
+                    onClick={() => {
+                      sfx("ui_click");
+                      setConfirmRestartOpen(true);
+                    }}
+                    className="min-btn min-btn-secondary !min-h-[48px] w-full !justify-center !text-sm sm:!text-base"
+                  >
+                    Mulai Ulang Sesi Terbuka
+                  </button>
+                ) : (
+                  <div className="animate-pop space-y-2.5 rounded-2xl border border-amber-300/70 bg-[var(--bg-warn-soft)] p-4 text-left">
+                    <p className="font-display text-sm font-bold text-[var(--text-warn-soft)]">
+                      Reset progres di Kelas Terbuka ({OPEN_CLASS_CODE})?
+                    </p>
+                    <p className="text-xs font-semibold text-[var(--text-warn-soft)]/90">
+                      Progres materi, kuis, lab, game, XP, dan koin pada sesi terbuka akan dikembalikan ke awal. Akun Google tidak dihapus.
+                    </p>
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <button
+                        type="button"
+                        disabled={busyOpenAction}
+                        onClick={async () => {
+                          if (busyOpenAction) return;
+                          setBusyOpenAction(true);
+                          sfx("ui_click");
+                          try {
+                            await restartOpenClassSession();
+                            notify("ok", "Sesi Terbuka dimulai ulang dari awal.");
+                            go("/home");
+                          } finally {
+                            setBusyOpenAction(false);
+                          }
+                        }}
+                        className="min-btn min-btn-gold !min-h-[40px] !px-4 !text-xs sm:!text-sm"
+                      >
+                        {busyOpenAction ? "Mereset..." : "Ya, Mulai Ulang"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyOpenAction}
+                        onClick={() => {
+                          sfx("ui_click");
+                          setConfirmRestartOpen(false);
+                        }}
+                        className="min-btn min-btn-secondary !min-h-[40px] !px-4 !text-xs sm:!text-sm"
+                      >
+                        Batal
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  disabled={busyOpenAction}
+                  onClick={() => {
+                    sfx("nav_switch");
+                    setConfirmRestartOpen(false);
+                    setKodeInput("");
+                    dismissOpenClassResume();
+                  }}
+                  className="min-btn min-btn-ghost !min-h-[44px] w-full !justify-center !text-sm"
+                >
+                  Masukkan Kode Kelas Guru
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <h1 className="font-display text-2xl font-bold text-[var(--min-text)] sm:text-3xl">Data Kelas Siswa</h1>
+              <p className="mt-1.5 text-sm font-semibold text-[var(--min-muted)]">Masukkan kode kelas dari gurumu untuk mulai belajar.</p>
 
           {/* Kode Kelas */}
           <form onSubmit={handleVerifyKode} className="mt-5 space-y-3">
@@ -823,6 +961,8 @@ export function KelasCodePage() {
                 </button>
               </div>
             </form>
+          )}
+            </>
           )}
         </div>
       </div>

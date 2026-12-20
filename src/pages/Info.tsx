@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowLeft, Check, Coins, Lock, Play, Settings, UserRound, Volume2, Target as TargetIcon, Circle } from "lucide-react";
+import { ArrowLeft, Check, Coins, KeyRound, Lock, Play, RotateCcw, Settings, Trash2, UserRound, Volume2, Target as TargetIcon, Circle } from "lucide-react";
 import { AppShell, Button, Modal, ProgressBar, SectionCard } from "../components/ui";
 import { Researcher } from "../components/art/Characters";
 import { Reveal } from "../components/Reveal";
@@ -7,6 +7,8 @@ import { go } from "../core/router";
 import { sfx } from "../core/audio";
 import { useApp, useUser } from "../core/store";
 import { cleanName, levelProgress, materiDone, REWARD } from "../core/gamification";
+import { verifyClassCode } from "../firebase/auth";
+import type { KelasDoc } from "../firebase/firestore";
 import { LENCANA } from "../data/lencana";
 import { TUJUAN } from "../data/tujuan";
 import { MATERI } from "../data/materi";
@@ -165,13 +167,127 @@ export function TujuanPage() {
 
 export function ProfilPage() {
   const d = useUser();
-  const { account, update, logoutStudent, notify, catatanGuru, gamifikasiOn } = useApp();
+  const {
+    account,
+    update,
+    logoutStudent,
+    switchStudentClass,
+    resetActiveProgress,
+    deleteAccountData,
+    notify,
+    catatanGuru,
+    gamifikasiOn,
+  } = useApp();
   const lp = levelProgress(d.stats.xp);
   const [edit, setEdit] = useState(false);
   const [name, setName] = useState(d.profile.name);
+
+  // Ajukan / Ubah Kode Kelas (dengan konfirmasi keras + anti double-submit)
+  const [classModalOpen, setClassModalOpen] = useState(false);
+  const [classConfirmStep, setClassConfirmStep] = useState(false);
+  const [newKode, setNewKode] = useState("");
+  const [newAbsen, setNewAbsen] = useState(d.profile.absen ? String(d.profile.absen) : "");
+  const [verifiedNewKelas, setVerifiedNewKelas] = useState<KelasDoc | null>(null);
+  const [classErr, setClassErr] = useState("");
+  const [busyClass, setBusyClass] = useState(false);
+
+  // Guard konfirmasi bertingkat: Reset Progres Aktif & Reset Total / Hapus Akun
+  const [resetMode, setResetMode] = useState<null | "progres" | "akun">(null);
+  const [resetStep, setResetStep] = useState<1 | 2>(1);
+  const [confirmWord, setConfirmWord] = useState("");
+  const [busyReset, setBusyReset] = useState(false);
+
   const labDone = Object.values(d.progress.lab).filter(Boolean).length;
   const kuisLulus = Object.values(d.progress.kuis).filter((k) => k.lulus).length;
   const matDone = materiDone(d);
+
+  const openClassModal = () => {
+    sfx("ui_click");
+    setNewKode("");
+    setNewAbsen(d.profile.absen ? String(d.profile.absen) : "");
+    setVerifiedNewKelas(null);
+    setClassConfirmStep(false);
+    setClassErr("");
+    setClassModalOpen(true);
+  };
+
+  const handleVerifyNewClass = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (busyClass) return;
+    const code = newKode.trim().toUpperCase();
+    if (!code) return;
+    setClassErr("");
+    setBusyClass(true);
+    try {
+      const res = await verifyClassCode(code);
+      if (!res.ok) {
+        setClassErr(res.message);
+        sfx("wrong");
+        return;
+      }
+      sfx("login_success");
+      setVerifiedNewKelas(res.kelas);
+    } finally {
+      setBusyClass(false);
+    }
+  };
+
+  const handleApplyNewClass = async () => {
+    if (!verifiedNewKelas || busyClass) return;
+    const absenNum = /^\d+$/.test(newAbsen.trim()) ? parseInt(newAbsen.trim(), 10) : NaN;
+    if (!Number.isInteger(absenNum) || absenNum < 1 || absenNum > 999) {
+      setClassErr("Nomor absen harus angka 1–999.");
+      sfx("wrong");
+      return;
+    }
+    setClassErr("");
+    setBusyClass(true);
+    try {
+      await switchStudentClass(verifiedNewKelas.kodeKelas, absenNum, verifiedNewKelas);
+      sfx("name_saved");
+      notify("ok", `Berhasil pindah ke kelas ${verifiedNewKelas.nama} (${verifiedNewKelas.kodeKelas}).`);
+      setClassModalOpen(false);
+    } catch (error: unknown) {
+      const msg = (error as Error)?.message || "Gagal memperbarui kode kelas.";
+      setClassErr(msg);
+      sfx("wrong");
+    } finally {
+      setBusyClass(false);
+    }
+  };
+
+  const openResetModal = (mode: "progres" | "akun") => {
+    sfx("ui_click");
+    setResetMode(mode);
+    setResetStep(1);
+    setConfirmWord("");
+  };
+
+  const handleExecuteReset = async () => {
+    if (!resetMode || busyReset) return;
+    const expected = resetMode === "progres" ? "RESET" : "HAPUS";
+    if (confirmWord.trim().toUpperCase() !== expected) {
+      sfx("wrong");
+      return;
+    }
+    setBusyReset(true);
+    try {
+      if (resetMode === "progres") {
+        await resetActiveProgress();
+        sfx("name_saved");
+        notify("ok", "Progres belajar pada kelas aktif berhasil direset.");
+        setResetMode(null);
+      } else {
+        await deleteAccountData();
+        sfx("ui_click");
+        notify("info", "Data akun lokal telah dihapus dan sesi ditutup.");
+        setResetMode(null);
+        go("/");
+      }
+    } finally {
+      setBusyReset(false);
+    }
+  };
 
   const save = () => {
     const n = cleanName(name);
@@ -398,6 +514,39 @@ export function ProfilPage() {
             )}
 
             <section className="min-card space-y-3 p-5 sm:p-6">
+              <h3 className="font-display text-lg font-bold text-[var(--min-text)]">Kelola Kelas &amp; Akun</h3>
+              <p className="text-xs font-semibold leading-relaxed text-[var(--min-muted)] sm:text-sm">
+                Pindah ke kode kelas guru baru atau kelola reset data belajar dengan konfirmasi keamanan bertingkat.
+              </p>
+              <div className="flex flex-col gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={openClassModal}
+                  className="min-btn min-btn-secondary !min-h-[42px] w-full !justify-start !px-4 !text-sm"
+                >
+                  <KeyRound className="size-4 shrink-0 text-[var(--min-link)]" aria-hidden />
+                  <span>Ajukan / Ubah Kode Kelas</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openResetModal("progres")}
+                  className="min-btn min-btn-secondary !min-h-[42px] w-full !justify-start !px-4 !text-sm"
+                >
+                  <RotateCcw className="size-4 shrink-0 text-[var(--accent-gold)]" aria-hidden />
+                  <span>Reset Progres Aktif</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openResetModal("akun")}
+                  className="min-btn min-btn-secondary !min-h-[42px] w-full !justify-start !px-4 !text-sm !text-[var(--danger)]"
+                >
+                  <Trash2 className="size-4 shrink-0" aria-hidden />
+                  <span>Reset Total / Hapus Akun</span>
+                </button>
+              </div>
+            </section>
+
+            <section className="min-card space-y-3 p-5 sm:p-6">
               <h3 className="font-display text-lg font-bold text-[var(--min-text)]">Tentang Aplikasi</h3>
               <p className="text-sm font-semibold leading-relaxed text-[var(--min-muted)]">
                 <strong className="text-[var(--min-text)]">ATOM QUEST: Petualangan Struktur Atom</strong> (v2.1.0) adalah media pembelajaran interaktif Kimia Kelas X (Fase E) untuk SMA / MA, dikembangkan oleh mahasiswa S1 Teknologi Pendidikan, Universitas Negeri Surabaya — PSDKU Kampus 5 Magetan.
@@ -416,6 +565,204 @@ export function ProfilPage() {
           </Reveal>
         </div>
       </div>
+
+      {/* Modal Ajukan / Ubah Kode Kelas (konfirmasi keras + anti double-submit) */}
+      <Modal
+        open={classModalOpen}
+        onClose={() => !busyClass && setClassModalOpen(false)}
+        title="Ajukan / Ubah Kode Kelas"
+      >
+        <div className="space-y-4">
+          <p className="text-xs font-semibold leading-relaxed text-[var(--min-muted)] sm:text-sm">
+            Kelas saat ini: <strong className="text-[var(--min-text)]">{d.profile.kodeKelas || "-"}</strong> (Absen {d.profile.absen ?? "-"}). Masukkan kode kelas tujuan dari gurumu.
+          </p>
+
+          <form onSubmit={handleVerifyNewClass} className="space-y-2.5">
+            <label htmlFor="switch-kode-input" className="block font-display text-sm font-bold text-[var(--min-text)]">
+              Kode Kelas Baru
+            </label>
+            <div className="flex gap-2">
+              <input
+                id="switch-kode-input"
+                value={newKode}
+                disabled={!!verifiedNewKelas || busyClass}
+                onChange={(e) => {
+                  setNewKode(e.target.value);
+                  if (classErr) setClassErr("");
+                }}
+                onBlur={() => setNewKode((v) => v.trim().toUpperCase())}
+                maxLength={16}
+                placeholder="Contoh: KMA-7G4P"
+                className="min-input uppercase tracking-wider disabled:opacity-65"
+              />
+              {!verifiedNewKelas ? (
+                <Button type="submit" disabled={!newKode.trim() || busyClass}>
+                  {busyClass ? "Cek..." : "Verifikasi"}
+                </Button>
+              ) : (
+                <Button
+                  variant="secondary"
+                  disabled={busyClass}
+                  onClick={() => {
+                    setVerifiedNewKelas(null);
+                    setClassConfirmStep(false);
+                    setClassErr("");
+                  }}
+                >
+                  Ubah
+                </Button>
+              )}
+            </div>
+          </form>
+
+          {verifiedNewKelas && (
+            <div className="animate-pop space-y-3 border-t border-[var(--min-border)] pt-3">
+              <div className="rounded-xl bg-[var(--bg-success-soft)] px-3.5 py-2 text-xs font-bold text-[var(--text-success-soft)] sm:text-sm">
+                ✓ Kelas ditemukan: {verifiedNewKelas.nama} ({verifiedNewKelas.kodeKelas})
+              </div>
+              <div>
+                <label htmlFor="switch-absen-input" className="block font-display text-sm font-bold text-[var(--min-text)]">
+                  Nomor Absen
+                </label>
+                <input
+                  id="switch-absen-input"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={3}
+                  disabled={busyClass}
+                  value={newAbsen}
+                  onChange={(e) => {
+                    setNewAbsen(e.target.value);
+                    if (classErr) setClassErr("");
+                  }}
+                  onBlur={() => setNewAbsen((v) => v.replace(/\D/g, "").slice(0, 3))}
+                  placeholder="1–999"
+                  className="min-input mt-1"
+                />
+              </div>
+
+              {!classConfirmStep ? (
+                <div className="flex justify-end gap-2 pt-1">
+                  <Button variant="secondary" disabled={busyClass} onClick={() => setClassModalOpen(false)}>
+                    Batal
+                  </Button>
+                  <Button variant="gold" disabled={busyClass} onClick={() => setClassConfirmStep(true)}>
+                    Lanjut Konfirmasi
+                  </Button>
+                </div>
+              ) : (
+                <div className="animate-pop space-y-2.5 rounded-xl border border-amber-300/70 bg-[var(--bg-warn-soft)] p-3.5">
+                  <p className="font-display text-sm font-bold text-[var(--text-warn-soft)]">
+                    Konfirmasi Perubahan Kelas
+                  </p>
+                  <p className="text-xs font-semibold text-[var(--text-warn-soft)]/90">
+                    Akunmu akan dipindahkan ke <strong>{verifiedNewKelas.nama} ({verifiedNewKelas.kodeKelas})</strong> dengan nomor absen <strong>{newAbsen.trim() || "-"}</strong>.
+                  </p>
+                  <div className="flex justify-end gap-2 pt-1">
+                    <Button size="sm" variant="secondary" disabled={busyClass} onClick={() => setClassConfirmStep(false)}>
+                      Batal
+                    </Button>
+                    <Button size="sm" variant="primary" disabled={busyClass} onClick={() => void handleApplyNewClass()}>
+                      {busyClass ? "Menyimpan..." : "Ya, Pindah Kelas"}
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {classErr && (
+            <p role="alert" className="rounded-xl bg-[var(--bg-danger-soft)] px-3 py-2 text-xs font-bold text-[var(--text-danger-soft)]">
+              {classErr}
+            </p>
+          )}
+        </div>
+      </Modal>
+
+      {/* Modal Guard Konfirmasi Bertingkat: Reset Progres Aktif / Reset Total & Hapus Akun */}
+      <Modal
+        open={resetMode !== null}
+        onClose={() => !busyReset && setResetMode(null)}
+        title={resetMode === "akun" ? "Reset Total / Hapus Akun" : "Reset Progres Aktif"}
+      >
+        {resetMode && (
+          <div className="space-y-4">
+            {resetStep === 1 ? (
+              <>
+                <div className="rounded-2xl border border-amber-300/70 bg-[var(--bg-warn-soft)] p-4 text-xs font-semibold leading-relaxed text-[var(--text-warn-soft)] sm:text-sm">
+                  {resetMode === "progres" ? (
+                    <>
+                      <strong>Tahap 1 dari 2:</strong> Seluruh progres materi, lab, kuis, game, XP, koin, dan tahap pet pada kelas aktif (<strong>{d.profile.kodeKelas || "-"}</strong>) akan dikembalikan ke awal. Akun Google dan keanggotaan kelas tetap terjaga.
+                    </>
+                  ) : (
+                    <>
+                      <strong>Tahap 1 dari 2:</strong> Seluruh data akun dan progres lokal pada perangkat ini akan dihapus permanen dan kamu akan keluar ke halaman pembuka.
+                    </>
+                  )}
+                </div>
+                <div className="flex justify-end gap-2">
+                  <Button variant="secondary" onClick={() => setResetMode(null)}>
+                    Batal
+                  </Button>
+                  <Button
+                    variant={resetMode === "akun" ? "danger" : "gold"}
+                    onClick={() => {
+                      setConfirmWord("");
+                      setResetStep(2);
+                    }}
+                  >
+                    Lanjutkan ke Tahap 2
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void handleExecuteReset();
+                }}
+                className="animate-pop space-y-3"
+              >
+                <p className="text-xs font-semibold leading-relaxed text-[var(--min-muted)] sm:text-sm">
+                  <strong>Tahap 2 dari 2:</strong> Ketik{" "}
+                  <code className="rounded bg-[var(--min-surface-alt)] px-1.5 py-0.5 font-extrabold text-[var(--min-text)]">
+                    {resetMode === "progres" ? "RESET" : "HAPUS"}
+                  </code>{" "}
+                  untuk mengonfirmasi tindakan ini.
+                </p>
+                <input
+                  value={confirmWord}
+                  onChange={(e) => setConfirmWord(e.target.value)}
+                  disabled={busyReset}
+                  autoFocus
+                  placeholder={resetMode === "progres" ? "Ketik RESET" : "Ketik HAPUS"}
+                  className="min-input uppercase tracking-wider"
+                  aria-label="Konfirmasi kata"
+                />
+                <div className="flex justify-end gap-2 pt-1">
+                  <Button variant="secondary" disabled={busyReset} onClick={() => setResetStep(1)}>
+                    Kembali
+                  </Button>
+                  <Button
+                    type="submit"
+                    variant="danger"
+                    disabled={
+                      busyReset ||
+                      confirmWord.trim().toUpperCase() !== (resetMode === "progres" ? "RESET" : "HAPUS")
+                    }
+                  >
+                    {busyReset
+                      ? "Memproses..."
+                      : resetMode === "progres"
+                        ? "Konfirmasi Reset Progres"
+                        : "Hapus Akun & Keluar"}
+                  </Button>
+                </div>
+              </form>
+            )}
+          </div>
+        )}
+      </Modal>
 
       <Modal
         open={edit}
